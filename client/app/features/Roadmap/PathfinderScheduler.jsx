@@ -45,7 +45,7 @@ export default function PathfinderScheduler({
   const getSubtopicStats = () => {
     let total = 0;
     let completed = 0;
-    const allLevels = ["level1", "level2", "level3"];
+    const allLevels = ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "level8"];
     
     for (const lk of allLevels) {
       const milestones = roadmap?.[lk]?.milestones || [];
@@ -70,7 +70,7 @@ export default function PathfinderScheduler({
 
   const getCompletedSubtopicsList = () => {
     const list = [];
-    const allLevels = ["level1", "level2", "level3"];
+    const allLevels = ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "level8"];
     if (!roadmap) return list;
     for (const lk of allLevels) {
       const milestones = roadmap[lk]?.milestones || [];
@@ -698,7 +698,7 @@ export default function PathfinderScheduler({
   // Subtopic Tasks Checklist (Bounties)
   const getIncompleteSubtopicsList = () => {
     const list = [];
-    const allLevels = ["level1", "level2", "level3"];
+    const allLevels = ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "level8"];
     for (const lk of allLevels) {
       const milestones = roadmap?.[lk]?.milestones || [];
       for (const m of milestones) {

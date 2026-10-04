@@ -32,7 +32,7 @@ export default function Lobby({
       <div className="vs-container">
         <div className={`vs-player-card ${isMeReady ? "ready-card-glow" : "not-ready-card"}`}>
           <div className="vs-player-avatar" style={{overflow: 'hidden', border: '3px solid var(--neon-blue)'}}>
-            {avatar && avatar.includes('http') ? <img src={avatar} alt="avatar" style={{width: '100%', height: '100%', objectFit: 'cover'}}/> : avatar}
+            {avatar && (avatar.includes('http') || avatar.startsWith('data:')) ? <img src={avatar} alt="avatar" style={{width: '100%', height: '100%', objectFit: 'cover'}}/> : avatar}
           </div>
           <div className="vs-player-name">{username}</div>
           <div className="profile-level-badge">LVL {level} - {getRankTitle(level)}</div>
@@ -44,7 +44,11 @@ export default function Lobby({
         <div className="vs-middle">VS</div>
         
         <div className={`vs-player-card ${isOpponentReady ? "ready-card-glow-pink" : "not-ready-card"}`}>
-          <div className="vs-player-avatar vs-opponent-avatar">{opponent?.isBot ? "🤖" : "👤"}</div>
+          <div className="vs-player-avatar vs-opponent-avatar" style={{overflow: 'hidden', border: '3px solid var(--neon-pink)'}}>
+            {opponent?.avatar && (opponent.avatar.includes('http') || opponent.avatar.startsWith('data:')) ? (
+              <img src={opponent.avatar} alt="opponent avatar" style={{width: '100%', height: '100%', objectFit: 'cover'}}/>
+            ) : (opponent?.isBot ? "🤖" : "👤")}
+          </div>
           <div className="vs-player-name">{opponent?.username}</div>
           <div className="profile-level-badge">LVL {opponent?.level || 1} - {getRankTitle(opponent?.level || 1)}</div>
           <div className={`ready-tag ${isOpponentReady ? "ready" : "waiting"}`}>

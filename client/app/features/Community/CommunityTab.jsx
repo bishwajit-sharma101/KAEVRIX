@@ -1071,7 +1071,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
       <div className="cv4-avatar">
         <div className="cv4-avatar-ring" />
         {user.avatar ? (
-          user.avatar.includes('http') 
+          (user.avatar.includes('http') || user.avatar.startsWith('data:'))
             ? <img src={user.avatar} alt="" /> 
             : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", background: "rgba(255,106,0,0.08)" }}>{user.avatar}</div>
         ) : (
@@ -1205,7 +1205,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
                     >
                       <div className="cv4-avatar" style={{ width: "34px", height: "34px" }}>
                         <div className="cv4-avatar-ring" style={{ borderColor: isActive ? "var(--neon-orange)" : "var(--glass-border)" }} />
-                        {user.avatar && user.avatar.includes('http') ? (
+                        {user.avatar && (user.avatar.includes('http') || user.avatar.startsWith('data:')) ? (
                           <img src={user.avatar} alt="" />
                         ) : (
                           <div style={{width:"100%",height:"100%",background:"rgba(255,106,0,0.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>👤</div>
@@ -1263,7 +1263,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
                           </button>
                           <div className="cv4-avatar" style={{ width: "36px", height: "36px", marginRight: "12px" }}>
                             <div className="cv4-avatar-ring" style={{ borderColor: "var(--neon-orange)" }} />
-                            {activeUserObj?.avatar && activeUserObj.avatar.includes('http') ? (
+                            {activeUserObj?.avatar && (activeUserObj.avatar.includes('http') || activeUserObj.avatar.startsWith('data:')) ? (
                               <img src={activeUserObj.avatar} alt="" />
                             ) : (
                               <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "rgba(255,106,0,0.08)" }}>👤</div>

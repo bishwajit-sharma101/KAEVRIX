@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "blobatar/motion.css";
+@import "blobatar/gaze.css";
+
 
 :root {
   --background: #ffffff;

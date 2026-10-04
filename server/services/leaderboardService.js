@@ -4,7 +4,8 @@ import redisClient from "../config/redis.js";
 import logger from "../config/logger.js";
 
 // --- SKILL SYSTEM HELPERS ---
-const categorizeVideo = (title) => {
+const categorizeVideo = (title, explicitTopic) => {
+  if (explicitTopic) return explicitTopic;
   if (!title) return "General Tech";
   const t = title.toLowerCase();
   if (t.includes("javascript") || t.includes(" js ") || t.includes("react") || t.includes("node")) return "JavaScript";
@@ -26,9 +27,9 @@ const calculateTier = (xp) => {
   return "Novice";
 };
 
-const awardSkillXp = (user, title, xpEarned) => {
+const awardSkillXp = (user, title, xpEarned, explicitTopic = null) => {
   if (!user.skills) user.skills = [];
-  const skillName = categorizeVideo(title);
+  const skillName = categorizeVideo(title, explicitTopic);
   let skill = user.skills.find(s => s.name === skillName);
   
   if (!skill) {
@@ -181,7 +182,7 @@ export async function updatePlayerStats(username, xpGained, won, videoDetails = 
   }
 }
 
-export async function addSoloXp(username, xpEarned, videoTitle) {
+export async function addSoloXp(username, xpEarned, videoTitle, watchTime = 0, topicName = null) {
   try {
     const normalizedUsername = username.toLowerCase();
 
@@ -199,7 +200,8 @@ export async function addSoloXp(username, xpEarned, videoTitle) {
       {
         $inc: {
           xp: xpEarned,
-          totalVideosWatched: videoTitle ? 1 : 0
+          totalVideosWatched: videoTitle ? 1 : 0,
+          totalWatchTime: watchTime
         },
         ...(historyItem.length > 0 ? { $push: { watchHistory: { $each: historyItem, $position: 0, $slice: 20 } } } : {})
       },
@@ -220,11 +222,11 @@ export async function addSoloXp(username, xpEarned, videoTitle) {
     }
 
     // Award skill XP (reads updated doc, writes only skill subdoc — lower contention)
-    if (videoTitle) {
+    if (videoTitle || topicName) {
       // Reload full user to update skills array safely
       const userForSkills = await User.findOne({ username: normalizedUsername });
       if (userForSkills) {
-        awardSkillXp(userForSkills, videoTitle, xpEarned);
+        awardSkillXp(userForSkills, videoTitle, xpEarned, topicName);
         await userForSkills.save();
       }
     }

@@ -59,7 +59,7 @@ export default function Matchmaking({ avatar, selectedVideo, onCancel }) {
         <div className="radar-ripple-ring ring-3"></div>
         <div className="radar-scan-line"></div>
         <div className="radar-circle">
-          <div className="radar-avatar" style={{overflow: 'hidden', border: 'none'}}>{avatar && avatar.includes('http') ? <img src={avatar} alt="avatar" style={{width: '100%', height: '100%', objectFit: 'cover'}}/> : avatar}</div>
+          <div className="radar-avatar" style={{overflow: 'hidden', border: 'none'}}>{avatar && (avatar.includes('http') || avatar.startsWith('data:')) ? <img src={avatar} alt="avatar" style={{width: '100%', height: '100%', objectFit: 'cover'}}/> : avatar}</div>
         </div>
       </div>
       <div className="matchmaking-status">SEARCHING FOR OPPONENTS</div>

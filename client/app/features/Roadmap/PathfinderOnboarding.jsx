@@ -35,38 +35,7 @@ const QUICK_QUESTIONS = [
   }
 ];
 
-const DETAILED_QUESTIONS = [
-  {
-    id: "problem",
-    question: "What exactly are you trying to achieve, and what problem is driving you?",
-    hint: "Tell me the specific reason or frustration pushing you to learn this right now.",
-    placeholder: "I want to achieve... because I am currently facing..."
-  },
-  {
-    id: "history",
-    question: "What have you tried so far, and where did you get stuck?",
-    hint: "Did you watch videos? Read books? What confused or frustrated you the most?",
-    placeholder: "So far I have tried... and I usually get stuck when..."
-  },
-  {
-    id: "dream",
-    question: "What is your ultimate 'dream outcome' if you master this?",
-    hint: "How would this change your day-to-day life, career, or personal satisfaction?",
-    placeholder: "My dream outcome is..."
-  },
-  {
-    id: "constraints",
-    question: "What are your biggest distractions or time constraints?",
-    hint: "Be honest. Social media? Work? Procrastination? How much time can you really commit?",
-    placeholder: "My biggest distraction is... I can realistically commit..."
-  },
-  {
-    id: "style",
-    question: "How do you learn best?",
-    hint: "Visual examples? Building projects? Reading docs? Let the AI know your style.",
-    placeholder: "I learn best when..."
-  }
-];
+// DETAILED_QUESTIONS is now dynamic
 
 const ENGINEER_QUESTIONS = [
   {
@@ -99,11 +68,38 @@ const ENGINEER_QUESTIONS = [
   }
 ];
 
+const RESEARCH_QUESTIONS = [
+  {
+    id: "topic",
+    question: "What exactly do you want to learn?",
+    hint: "e.g. 'MERN Stack', 'System Design', 'Data Engineering'",
+    placeholder: "I want to learn..."
+  },
+  {
+    id: "context",
+    question: "Provide your exact goal or job description context.",
+    hint: "Paste a job description, interview expectations, or specific requirements here so we can research it.",
+    placeholder: "I am preparing for..."
+  }
+];
+
 export default function PathfinderOnboarding({ username, backendUrl, onRoadmapReady, initialTopic, isDarkMode }) {
   const [role, setRole] = useState(initialTopic ? "non-engineer" : null); // 'engineer' | 'non-engineer'
   const [pathfinderMode, setPathfinderMode] = useState(initialTopic ? "quick" : null); // 'quick' | 'detailed' | 'engineer'
   
-  const activeQuestions = pathfinderMode === 'engineer' ? ENGINEER_QUESTIONS : pathfinderMode === 'detailed' ? DETAILED_QUESTIONS : QUICK_QUESTIONS;
+  const [dynamicQuestions, setDynamicQuestions] = useState([
+    {
+      id: "q1",
+      question: "What do you want to learn?",
+      hint: "Be as specific or as vague as you want. We will figure it out together.",
+      placeholder: "I want to learn...",
+      type: "text"
+    }
+  ]);
+
+  const activeQuestions = pathfinderMode === 'engineer' ? ENGINEER_QUESTIONS 
+    : (pathfinderMode === 'detailed' || pathfinderMode === 'research') ? dynamicQuestions 
+    : QUICK_QUESTIONS;
   
   const [currentQ, setCurrentQ] = useState(initialTopic ? 1 : 0);
   const [answers, setAnswers] = useState(() => {
@@ -120,6 +116,20 @@ export default function PathfinderOnboarding({ username, backendUrl, onRoadmapRe
   const [typed, setTyped] = useState("");
   const [isTyping, setIsTyping] = useState(true);
   const inputRef = useRef(null);
+
+  const [historyOptions, setHistoryOptions] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!pathfinderMode) return;
+      const qId = activeQuestions[currentQ]?.id;
+      if (!qId) return;
+      const saved = localStorage.getItem(`kaevrix_q_history_${qId}`);
+      if (saved) setHistoryOptions(JSON.parse(saved));
+      else setHistoryOptions([]);
+    } catch (e) {}
+  }, [currentQ, pathfinderMode, activeQuestions]);
 
   const GEN_LOGS = [
     "🔗 Connecting to cognitive engine...",
@@ -172,10 +182,107 @@ export default function PathfinderOnboarding({ username, backendUrl, onRoadmapRe
     if (!inputVal.trim()) return;
     sound.playClockTick();
 
+    const qId = activeQuestions[currentQ]?.id;
+    if (qId) {
+      try {
+        const saved = localStorage.getItem(`kaevrix_q_history_${qId}`);
+        let arr = saved ? JSON.parse(saved) : [];
+        const val = inputVal.trim();
+        if (!arr.includes(val)) {
+          arr.unshift(val);
+          if (arr.length > 5) arr = arr.slice(0, 5);
+          localStorage.setItem(`kaevrix_q_history_${qId}`, JSON.stringify(arr));
+        }
+      } catch (e) {}
+    }
+
     const newAnswers = [...answers];
     newAnswers[currentQ] = inputVal.trim();
     setAnswers(newAnswers);
     setInputVal("");
+
+    if (pathfinderMode === 'detailed' || pathfinderMode === 'research') {
+      const val = inputVal.trim();
+      if (val === "Other (Let me write it)") {
+        const updatedQuestions = [...dynamicQuestions];
+        updatedQuestions[currentQ] = {
+          ...updatedQuestions[currentQ],
+          type: "text",
+          placeholder: "Type your answer here..."
+        };
+        setDynamicQuestions(updatedQuestions);
+        setTyped(updatedQuestions[currentQ].question);
+        setIsTyping(false);
+        return;
+      }
+
+      if (currentQ < activeQuestions.length - 1) {
+        setCurrentQ(prev => prev + 1);
+        return;
+      }
+
+      setIsGenerating(true);
+      try {
+        const history = newAnswers.slice(0, currentQ + 1).map((ans, i) => ({
+          question: activeQuestions[i].question,
+          answer: ans
+        }));
+
+        if (activeQuestions.length === 1) {
+          const res = await fetch(`${backendUrl}/api/pathfinder/deepdive-chat`, {
+            method: "POST",
+            headers: { 
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${localStorage.getItem("kaevrix_token")}`
+            },
+            body: JSON.stringify({ history })
+          });
+          
+          if (!res.ok) throw new Error("Failed to fetch questions");
+          const data = await res.json();
+
+          if (data.questions && data.questions.length > 0) {
+            const newQs = data.questions.map((q, idx) => ({
+              id: `q${idx + 2}`,
+              question: q.question,
+              hint: "Choose an option or write your own.",
+              type: "options",
+              options: q.options
+            }));
+            setDynamicQuestions(prev => [...prev, ...newQs]);
+            setCurrentQ(1);
+            setIsGenerating(false);
+          } else {
+            throw new Error("Invalid response format");
+          }
+        } else {
+          // Generate final roadmap
+          const finalPayload = history;
+          const generateRes = await fetchWithJobPolling(`${backendUrl}/api/pathfinder/generate`, {
+            method: "POST",
+            headers: { 
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${localStorage.getItem("kaevrix_token")}`
+            },
+            body: JSON.stringify({ answers: finalPayload, pathfinderMode }),
+            onProgress: (progressData) => {
+              if (progressData.roadmap) {
+                 // Pass partial roadmap back up to CognitivePathfinder to stream it visually!
+                 onRoadmapReady(progressData.roadmap, true); // true = isPartial
+              }
+            }
+          });
+          const roadmap = await generateRes.json();
+          localStorage.setItem(`kaevrix_roadmap_${username}`, JSON.stringify(roadmap));
+          localStorage.setItem(`kaevrix_roadmap_answers_${username}`, JSON.stringify(finalPayload));
+          setTimeout(() => onRoadmapReady(roadmap, false), 800);
+        }
+      } catch (err) {
+        console.error("Dynamic deep dive error:", err);
+        setIsGenerating(false);
+      }
+      return;
+    }
 
     if (currentQ < activeQuestions.length - 1) {
       setCurrentQ(prev => prev + 1);
@@ -895,6 +1002,124 @@ export default function PathfinderOnboarding({ username, backendUrl, onRoadmapRe
                 <span className="btn-arrow" style={{ transition: "transform 0.3s" }}>→</span>
               </div>
             </button>
+
+            {/* Fact-Checked Research Button */}
+            <button
+              onClick={() => {
+                sound.playClockTick();
+                setPathfinderMode("research");
+                setCurrentQ(0);
+                setInputVal("");
+                setAnswers(Array(5).fill(""));
+              }}
+              style={{
+                position: "relative",
+                background: isDarkMode ? "rgba(255, 255, 255, 0.03)" : "rgba(255, 255, 255, 0.25)",
+                backdropFilter: "blur(16px)",
+                WebkitBackdropFilter: "blur(16px)",
+                border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.15)" : "1px solid rgba(255, 106, 0, 0.1)",
+                borderRadius: "24px",
+                padding: "32px 24px",
+                textAlign: "left",
+                cursor: "pointer",
+                transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+                boxShadow: "none",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                height: "100%",
+                minHeight: "200px",
+                overflow: "hidden"
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.transform = "translateY(-4px)";
+                e.currentTarget.style.background = isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.65)";
+                e.currentTarget.style.borderColor = "#ff6a00";
+                e.currentTarget.style.boxShadow = isDarkMode ? "0 12px 30px rgba(255, 106, 0, 0.15)" : "0 12px 30px rgba(255, 106, 0, 0.06)";
+                const arrow = e.currentTarget.querySelector(".btn-arrow");
+                if (arrow) arrow.style.transform = "translateX(4px)";
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.transform = "none";
+                e.currentTarget.style.background = isDarkMode ? "rgba(255, 255, 255, 0.03)" : "rgba(255, 255, 255, 0.25)";
+                e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 106, 0, 0.15)" : "rgba(255, 106, 0, 0.1)";
+                e.currentTarget.style.boxShadow = "none";
+                const arrow = e.currentTarget.querySelector(".btn-arrow");
+                if (arrow) arrow.style.transform = "none";
+              }}
+            >
+              {/* Badge label */}
+              <div style={{
+                position: "absolute",
+                top: "20px",
+                right: "20px",
+                fontSize: "10px",
+                fontWeight: "900",
+                color: "#ff6a00",
+                background: "rgba(255, 106, 0, 0.08)",
+                padding: "4px 8px",
+                borderRadius: "10px",
+                textTransform: "uppercase",
+                letterSpacing: "0.5px"
+              }}>
+                A/B Test
+              </div>
+
+              <div>
+                {/* Custom SVG Icon wrapper */}
+                <div style={{
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "50%",
+                  background: "rgba(255, 106, 0, 0.04)",
+                  border: "1px solid rgba(255, 106, 0, 0.2)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginBottom: "20px"
+                }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff6a00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </div>
+
+                <h3 style={{
+                  fontSize: "18px",
+                  fontWeight: "800",
+                  color: "var(--text-light)",
+                  marginBottom: "8px",
+                  fontFamily: "var(--font-outfit)"
+                }}>
+                  Fact-Checked Research
+                </h3>
+
+                <p style={{
+                  fontSize: "13.5px",
+                  color: "var(--text-muted)",
+                  lineHeight: "1.5",
+                  margin: "0 0 16px 0",
+                  fontWeight: "500"
+                }}>
+                  Web research retrieves real-world evidence from docs and job posts before generating.
+                </p>
+              </div>
+
+              {/* Action indicator link */}
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "13px",
+                fontWeight: "700",
+                color: "#ff6a00",
+                marginTop: "auto"
+              }}>
+                <span>Select Setup</span>
+                <span className="btn-arrow" style={{ transition: "transform 0.3s" }}>→</span>
+              </div>
+            </button>
           </div>
         </div>
       )}
@@ -1017,39 +1242,89 @@ export default function PathfinderOnboarding({ username, backendUrl, onRoadmapRe
             ))}
           </div>
         ) : (
-          <textarea
-            ref={inputRef}
-            value={inputVal}
-            onChange={e => setInputVal(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={activeQuestions[currentQ]?.placeholder}
-            rows={2}
-            style={{
-              width: "100%",
-              padding: "12px 16px",
-              fontSize: "15px",
-              color: "var(--text-light)",
-              background: isDarkMode ? "rgba(255, 255, 255, 0.02)" : "rgba(255, 255, 255, 0.35)",
-              border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.15)" : "1px solid rgba(0, 0, 0, 0.08)",
-              borderRadius: "16px",
-              outline: "none",
-              resize: "none",
-              fontFamily: "var(--font-sans)",
-              lineHeight: "1.5",
-              transition: "all 0.2s",
-              boxSizing: "border-box"
-            }}
-            onFocus={e => {
-              e.target.style.borderColor = "#ff6a00";
-              e.target.style.boxShadow = "0 0 0 3px rgba(255,106,0,0.06)";
-              e.target.style.background = isDarkMode ? "rgba(255, 255, 255, 0.06)" : "rgba(255, 255, 255, 0.65)";
-            }}
-            onBlur={e => {
-              e.target.style.borderColor = isDarkMode ? "rgba(255, 106, 0, 0.15)" : "rgba(0, 0, 0, 0.08)";
-              e.target.style.boxShadow = "none";
-              e.target.style.background = isDarkMode ? "rgba(255, 255, 255, 0.02)" : "rgba(255, 255, 255, 0.35)";
-            }}
-          />
+          <div style={{ position: "relative", zIndex: 10 }}>
+            <textarea
+              ref={inputRef}
+              value={inputVal}
+              onChange={e => setInputVal(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={activeQuestions[currentQ]?.placeholder}
+              rows={2}
+              style={{
+                width: "100%",
+                padding: "12px 16px",
+                fontSize: "15px",
+                color: "var(--text-light)",
+                background: isDarkMode ? "rgba(255, 255, 255, 0.02)" : "rgba(255, 255, 255, 0.35)",
+                border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.15)" : "1px solid rgba(0, 0, 0, 0.08)",
+                borderRadius: "16px",
+                outline: "none",
+                resize: "none",
+                fontFamily: "var(--font-sans)",
+                lineHeight: "1.5",
+                transition: "all 0.2s",
+                boxSizing: "border-box"
+              }}
+              onFocus={e => {
+                setShowHistory(true);
+                e.target.style.borderColor = "#ff6a00";
+                e.target.style.boxShadow = "0 0 0 3px rgba(255,106,0,0.06)";
+                e.target.style.background = isDarkMode ? "rgba(255, 255, 255, 0.06)" : "rgba(255, 255, 255, 0.65)";
+              }}
+              onBlur={e => {
+                setTimeout(() => setShowHistory(false), 200);
+                e.target.style.borderColor = isDarkMode ? "rgba(255, 106, 0, 0.15)" : "rgba(0, 0, 0, 0.08)";
+                e.target.style.boxShadow = "none";
+                e.target.style.background = isDarkMode ? "rgba(255, 255, 255, 0.02)" : "rgba(255, 255, 255, 0.35)";
+              }}
+            />
+            {showHistory && historyOptions.length > 0 && (
+              <div style={{
+                position: "absolute",
+                top: "100%",
+                left: 0,
+                right: 0,
+                marginTop: "8px",
+                background: isDarkMode ? "rgba(20, 20, 20, 0.95)" : "#fff",
+                border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.2)" : "1px solid rgba(0,0,0,0.1)",
+                borderRadius: "12px",
+                padding: "8px",
+                boxShadow: isDarkMode ? "0 8px 30px rgba(0,0,0,0.5)" : "0 8px 30px rgba(0,0,0,0.1)",
+                backdropFilter: "blur(10px)"
+              }}>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px", paddingLeft: "8px", fontWeight: "700", textTransform: "uppercase" }}>Recent Answers</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  {historyOptions.map((opt, i) => (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        setInputVal(opt);
+                        setShowHistory(false);
+                      }}
+                      style={{
+                        padding: "10px 12px",
+                        textAlign: "left",
+                        background: "transparent",
+                        border: "none",
+                        borderRadius: "8px",
+                        fontSize: "14px",
+                        color: "var(--text-light)",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        transition: "all 0.2s"
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.background = isDarkMode ? "rgba(255, 255, 255, 0.05)" : "rgba(0,0,0,0.03)"}
+                      onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "16px" }}>

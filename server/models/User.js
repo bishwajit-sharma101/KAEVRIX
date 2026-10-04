@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { blobatarUri } from "blobatar/uri";
 
 const userSchema = new mongoose.Schema({
   username: {
@@ -18,7 +19,7 @@ const userSchema = new mongoose.Schema({
   },
   avatar: {
     type: String,
-    default: "https://api.dicebear.com/7.x/bottts/svg?seed=newuser",
+    default: () => blobatarUri("newuser"),
   },
   selectedClass: {
     type: String,

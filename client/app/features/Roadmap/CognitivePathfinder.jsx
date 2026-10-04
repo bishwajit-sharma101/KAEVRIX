@@ -3,6 +3,7 @@ import * as sound from "../../utils/audio";
 import PathfinderOnboarding from "./PathfinderOnboarding";
 import PathfinderRoadmap from "./PathfinderRoadmap";
 import ManualPathConfig from "./ManualPathConfig";
+import NoteModePage from "./NoteModePage";
 
 const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
   ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
@@ -25,8 +26,17 @@ export default function CognitivePathfinder({ username, onTriggerSearch, onStart
   const [inputVal, setInputVal] = useState("");
   const [activeNode, setActiveNode] = useState(1);
 
-  const handleRoadmapReady = (newRoadmap) => {
-    sound.playCorrect();
+  const [isBuilding, setIsBuilding] = useState(false);
+
+  const handleRoadmapReady = (newRoadmap, isPartial = false) => {
+    if (!isPartial) {
+      sound.playCorrect();
+      setIsBuilding(false);
+    } else {
+      setIsBuilding(true);
+    }
+    
+    // We update local storage continuously so the user doesn't lose progress if they refresh
     localStorage.setItem(roadmapKey, JSON.stringify(newRoadmap));
     setRoadmap(newRoadmap);
     setView("roadmap");
@@ -344,6 +354,23 @@ export default function CognitivePathfinder({ username, onTriggerSearch, onStart
         setStatus={setStatus}
         practiceContext={practiceContext}
         setPracticeContext={setPracticeContext}
+        isBuilding={isBuilding}
+        onNoteMode={() => setView("notemode")}
+      />
+    );
+  }
+
+  if (view === "notemode" && roadmap) {
+    return (
+      <NoteModePage
+        roadmap={roadmap}
+        username={username}
+        onBack={() => setView("roadmap")}
+        isDarkMode={isDarkMode}
+        onUpdateRoadmap={(newRoadmap) => {
+          localStorage.setItem(`kaevrix_roadmap_progress_${username}`, JSON.stringify(newRoadmap));
+          setRoadmap(newRoadmap);
+        }}
       />
     );
   }

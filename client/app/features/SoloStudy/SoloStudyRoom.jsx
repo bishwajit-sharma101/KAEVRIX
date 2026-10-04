@@ -6,6 +6,7 @@ import { parseMarkdownToHTML } from "../../utils/markdown";
 import RechargeOverlay from "./RechargeOverlay";
 import InteractiveLesson from "../Roadmap/InteractiveLesson";
 import { trackTelemetry } from "../../utils/telemetry.js";
+import { StudyNotesContent } from "../Roadmap/components/StudyNotesContent";
 
 
 export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl, onBack, onAddSoloXp, onCodingModeChange, featureGates = {} }) {
@@ -683,7 +684,7 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
   // Claim XP & Exit
   const handleClaimXpAndExit = () => {
     sound.playClockTick();
-    onAddSoloXp(earnedXp, video.title);
+    onAddSoloXp(earnedXp, video.title, studyElapsedSec, topic);
     onBack();
   };
 
@@ -1436,28 +1437,30 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
             padding: isMobile ? "12px 16px" : "16px 24px",
             flexShrink: 0
           }}>
-            <div style={{ 
-              display: "flex", 
-              alignItems: "center",
-              gap: "8px",
-              background: isDarkMode ? "rgba(255, 106, 0, 0.08)" : "#fff7ed",
-              padding: "6px 12px",
-              borderRadius: "20px",
-              border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.15)" : "1px solid #ffedd5",
-            }}>
-              <span style={{ fontSize: "16px", filter: "drop-shadow(0 0 8px rgba(255, 106, 0, 0.5))" }}>
-                {activeTab === "notes" ? "✨" : "⚡"}
-              </span>
-              <span style={{ 
-                fontSize: "13px", 
-                fontWeight: "900", 
-                color: isDarkMode ? "#ffb300" : "#ea580c",
-                fontFamily: "'Outfit', sans-serif",
-                letterSpacing: "0.5px",
-                textTransform: "uppercase"
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <div style={{ 
+                display: "flex", 
+                alignItems: "center",
+                gap: "8px",
+                background: isDarkMode ? "rgba(255, 106, 0, 0.08)" : "#fff7ed",
+                padding: "6px 12px",
+                borderRadius: "20px",
+                border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.15)" : "1px solid #ffedd5",
               }}>
-                {activeTab === "notes" ? "AI Study Guide" : "Quest Quiz"}
-              </span>
+                <span style={{ fontSize: "16px", filter: "drop-shadow(0 0 8px rgba(255, 106, 0, 0.5))" }}>
+                  {activeTab === "notes" ? "✨" : "⚡"}
+                </span>
+                <span style={{ 
+                  fontSize: "13px", 
+                  fontWeight: "900", 
+                  color: isDarkMode ? "#ffb300" : "#ea580c",
+                  fontFamily: "'Outfit', sans-serif",
+                  letterSpacing: "0.5px",
+                  textTransform: "uppercase"
+                }}>
+                  {activeTab === "notes" ? "AI Study Guide" : "Quest Quiz"}
+                </span>
+              </div>
             </div>
 
             {/* Focus Audio Element */}
@@ -1500,10 +1503,12 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
                   <button
                     onClick={() => {
                       sound.playClockTick();
-                      setTempRegenStyle(noteStyle);
-                      setIsRegenModalOpen(true);
+                      if (window.confirm(`Are you sure you want to completely clear and change your note style?`)) {
+                        setNotes(null);
+                        setParsedLesson(null);
+                      }
                     }}
-                    title="Regenerate Study Notes"
+                    title="Regenerate / Change Note Style"
                     style={{
                       background: "transparent",
                       border: "none",
@@ -1737,8 +1742,7 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
                     <button
                       onClick={() => {
                         sound.playClockTick();
-                        setTempRegenStyle(noteStyle);
-                        setIsRegenModalOpen(true);
+                        handleGenerateNotes();
                       }}
                       style={{
                         padding: "12px 28px",
@@ -1759,55 +1763,287 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
                     </button>
                   </div>
                 ) : notes ? (
-                  /* Render Markdown guide */
-                  <div className={`study-notes-document ${isDarkMode ? 'notes-dark' : 'notes-light'}`}>
-                    {parsedLesson ? (
-                      <div style={{
-                        padding: "48px 32px",
-                        textAlign: "center",
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        background: isDarkMode ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.02)",
-                        borderRadius: "20px",
-                        border: isDarkMode ? "1px solid rgba(255,255,255,0.05)" : "1px solid #e2e8f0",
-                        marginTop: "20px"
-                      }}>
-                        <div style={{ fontSize: "40px", marginBottom: "16px" }}>⚡</div>
-                        <h3 style={{ fontSize: "18px", fontWeight: "900", color: isDarkMode ? "#ffffff" : "#0f172a", marginBottom: "8px", fontFamily: "'Outfit', sans-serif" }}>
-                          Story Mode Available
-                        </h3>
-                        <p style={{ color: isDarkMode ? "#94a3b8" : "#64748b", fontSize: "14px", maxWidth: "340px", lineHeight: "1.5", marginBottom: "24px" }}>
-                          {showInteractiveOverlay 
-                            ? "Interactive Story Mode is currently running. Use the options in the overlay to play, collapse, or exit."
-                            : "This study guide has been generated in our premium interactive storytelling format."
-                          }
-                        </p>
-                        {!showInteractiveOverlay && (
-                          <button
-                            onClick={() => { sound.playClockTick(); setShowInteractiveOverlay(true); }}
-                            style={{
-                              padding: "12px 28px",
-                              borderRadius: "12px",
-                              background: "linear-gradient(135deg, #ff6a00 0%, #ea580c 100%)",
-                              color: "white",
-                              fontWeight: "800",
-                              fontSize: "14px",
-                              border: "none",
-                              cursor: "pointer",
-                              boxShadow: "0 4px 12px rgba(234, 88, 12, 0.25)",
-                              fontFamily: "'Outfit', sans-serif"
-                            }}
-                          >
-                            ⚡ Play Story Mode
-                          </button>
-                        )}
+                  /* Render Markdown guide or Interactive Lesson */
+                  <>
+                    {parsedLesson && showInteractiveOverlay ? (
+                      <div style={{ flex: 1, height: "100%", width: "100%", minHeight: "560px", borderRadius: "16px", overflow: "hidden" }}>
+                        <InteractiveLesson
+                          lessonData={parsedLesson}
+                          isDarkMode={isDarkMode}
+                          onClose={() => {
+                            sound.playClockTick();
+                            setIsNotesExpanded(false);
+                            setShowInteractiveOverlay(false);
+                          }}
+                          isExpanded={isNotesExpanded}
+                          onToggleExpand={() => setIsNotesExpanded(prev => !prev)}
+                          onGenerate={() => handleGenerateNotes()}
+                        />
                       </div>
                     ) : (
-                      <StudyNotesContent notes={notes} isDarkMode={isDarkMode} isFocusMode={isFocusPlaying} />
+                      <div className={`study-notes-document ${isDarkMode ? 'notes-dark' : 'notes-light'}`}>
+                        {parsedLesson ? (
+                          <div style={{
+                            padding: "48px 24px",
+                            textAlign: "center",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            minHeight: "420px",
+                            maxWidth: "460px",
+                            margin: "0 auto"
+                          }}>
+                            <div style={{
+                              width: "64px",
+                              height: "64px",
+                              borderRadius: "20px",
+                              background: isDarkMode ? "rgba(255, 106, 0, 0.12)" : "#fff7ed",
+                              border: isDarkMode ? "1px solid rgba(255, 106, 0, 0.3)" : "1px solid #fed7aa",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: "30px",
+                              marginBottom: "16px",
+                              boxShadow: "0 8px 24px rgba(255, 106, 0, 0.15)"
+                            }}>
+                              ⚡
+                            </div>
+
+                            <h2 style={{
+                              fontSize: "22px",
+                              fontWeight: "900",
+                              color: isDarkMode ? "#ffffff" : "#0f172a",
+                              marginBottom: "8px",
+                              fontFamily: "'Outfit', sans-serif"
+                            }}>
+                              {parsedLesson.topicName || topic || "Interactive Story Mode"}
+                            </h2>
+
+                            <p style={{
+                              color: isDarkMode ? "#94a3b8" : "#64748b",
+                              fontSize: "14px",
+                              lineHeight: "1.6",
+                              marginBottom: "28px"
+                            }}>
+                              Interactive concept tree is compiled and ready with adaptive checkpoints.
+                            </p>
+
+                            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
+                              <button
+                                onClick={() => {
+                                  sound.playClockTick();
+                                  setShowInteractiveOverlay(true);
+                                }}
+                                style={{
+                                  padding: "12px 28px",
+                                  borderRadius: "12px",
+                                  background: "linear-gradient(135deg, #ff6a00 0%, #ea580c 100%)",
+                                  color: "#ffffff",
+                                  fontSize: "14px",
+                                  fontWeight: "800",
+                                  border: "none",
+                                  cursor: "pointer",
+                                  boxShadow: "0 4px 16px rgba(234, 88, 12, 0.35)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                  transition: "all 0.2s"
+                                }}
+                                onMouseOver={e => e.currentTarget.style.transform = "translateY(-1px)"}
+                                onMouseOut={e => e.currentTarget.style.transform = "none"}
+                              >
+                                ⚡ Resume Story Mode
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  sound.playClockTick();
+                                  handleGenerateNotes();
+                                }}
+                                style={{
+                                  padding: "12px 20px",
+                                  borderRadius: "12px",
+                                  background: isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)",
+                                  border: isDarkMode ? "1px solid rgba(255,255,255,0.1)" : "1px solid #cbd5e1",
+                                  color: isDarkMode ? "#cbd5e1" : "#475569",
+                                  fontSize: "13px",
+                                  fontWeight: "750",
+                                  cursor: "pointer",
+                                  transition: "all 0.2s"
+                                }}
+                              >
+                                🔄 Regenerate
+                              </button>
+                            </div>
+                          </div>
+                        ) : noteStyle === "interactive" || noteStyle === "smart" || noteStyle === "visual" ? (
+                          <div style={{
+                            padding: "20px",
+                            textAlign: "center",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: "100%",
+                            height: "100%",
+                            minHeight: "400px",
+                            maxWidth: "500px",
+                            margin: "0 auto"
+                          }}>
+                            {/* Glowing Lightning Energy Core */}
+                            <div style={{
+                              fontSize: "42px",
+                              marginBottom: "12px",
+                              filter: "drop-shadow(0 0 15px rgba(255, 106, 0, 0.4))",
+                              animation: "pulse 2s infinite"
+                            }}>
+                              ⚡
+                            </div>
+
+                            <h2 style={{ 
+                              fontSize: "28px", 
+                              fontWeight: "900", 
+                              color: isDarkMode ? "#ffffff" : "#0f172a", 
+                              marginBottom: "10px", 
+                              fontFamily: "'Outfit', sans-serif",
+                              letterSpacing: "-0.02em"
+                            }}>
+                              {noteStyle === "interactive" ? "Interactive Story Mode" :
+                               noteStyle === "smart" ? "Smart Notes Mode" :
+                               "Visual Stories Mode"}
+                            </h2>
+
+                            <p style={{ 
+                              color: isDarkMode ? "#94a3b8" : "#64748b", 
+                              fontSize: "14px", 
+                              maxWidth: "400px", 
+                              lineHeight: "1.5", 
+                              marginBottom: "24px",
+                              fontWeight: "400"
+                            }}>
+                              {noteStyle === "interactive" ? (
+                                <>Generate an interactive concept tree. Explore visual memory maps, tackle adaptive challenges, and earn <strong style={{ color: "#34d399", fontWeight: "700" }}>+50 XP</strong> per node.</>
+                              ) : noteStyle === "smart" ? (
+                                <>AI-driven study layout with conceptual, practical, and interview-relevant parts.</>
+                              ) : (
+                                <>Prioritizes diagrams, Mermaid charts, flowcharts, and visual layouts.</>
+                              )}
+                            </p>
+
+                            {/* Primary CTA */}
+                            <button
+                              onClick={() => handleGenerateNotes()}
+                              style={{
+                                padding: "14px 32px",
+                                borderRadius: "100px",
+                                background: noteStyle === "interactive" ? "linear-gradient(135deg, #ff6a00 0%, #ea580c 100%)" : "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+                                color: "#fff",
+                                fontSize: "14.5px",
+                                fontWeight: "800",
+                                letterSpacing: "0.5px",
+                                border: "none",
+                                cursor: "pointer",
+                                boxShadow: noteStyle === "interactive" ? "0 8px 24px rgba(234, 88, 12, 0.25)" : "0 8px 24px rgba(220, 38, 38, 0.25)",
+                                transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "10px"
+                              }}
+                              onMouseOver={e => {
+                                e.currentTarget.style.transform = "translateY(-2px) scale(1.02)";
+                                e.currentTarget.style.boxShadow = noteStyle === "interactive" ? "0 12px 32px rgba(255, 90, 0, 0.4)" : "0 12px 32px rgba(239, 68, 68, 0.4)";
+                              }}
+                              onMouseOut={e => {
+                                e.currentTarget.style.transform = "none";
+                                e.currentTarget.style.boxShadow = noteStyle === "interactive" ? "0 8px 24px rgba(255, 90, 0, 0.3)" : "0 8px 24px rgba(239, 68, 68, 0.3)";
+                              }}
+                            >
+                              <span>{noteStyle === "interactive" ? "GENERATE STORY MODE" : `GENERATE ${noteStyle.toUpperCase()} NOTES`}</span>
+                              <span style={{ fontSize: "16px" }}>→</span>
+                            </button>
+
+                            {/* Alternative Formats */}
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", marginTop: "24px" }}>
+                              <span style={{ 
+                                fontSize: "11px", 
+                                fontWeight: "700", 
+                                color: "var(--text-muted)", 
+                                textTransform: "uppercase", 
+                                letterSpacing: "1px" 
+                              }}>
+                                Or switch format
+                              </span>
+                              
+                              <div style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                flexWrap: "wrap",
+                                justifyContent: "center"
+                              }}>
+                                {[
+                                  { id: "smart", label: "Smart", icon: "✨" },
+                                  { id: "visual", label: "Visual", icon: "🎨" },
+                                  { id: "interactive", label: "Story", icon: "⚡" },
+                                  { id: "basic", label: "Basic", icon: "📝" }
+                                ].map(mode => {
+                                  const isActive = noteStyle === mode.id;
+                                  return (
+                                    <button
+                                      key={mode.id}
+                                      onClick={() => {
+                                        if (isActive && mode.id === "interactive") {
+                                          sound.playClockTick();
+                                          setShowInteractiveOverlay(true);
+                                          return;
+                                        }
+                                        sound.playClockTick();
+                                        setNoteStyle(mode.id);
+                                      }}
+                                      style={{
+                                        padding: "6px 14px",
+                                        borderRadius: "100px",
+                                        background: isActive ? (isDarkMode ? "rgba(255, 106, 0, 0.15)" : "#ffedd5") : "transparent",
+                                        border: isActive ? "1px solid transparent" : (isDarkMode ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(0,0,0,0.1)"),
+                                        color: isActive ? "#ff6a00" : (isDarkMode ? "#cbd5e1" : "#475569"),
+                                        fontWeight: isActive ? "800" : "600",
+                                        fontSize: "13px",
+                                        cursor: "pointer",
+                                        transition: "all 0.2s",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px"
+                                      }}
+                                      onMouseOver={e => {
+                                        if (!isActive) {
+                                          e.currentTarget.style.color = "#ff6a00";
+                                          e.currentTarget.style.borderColor = "#ff6a00";
+                                          e.currentTarget.style.background = isDarkMode ? "rgba(255, 106, 0, 0.08)" : "#fff7ed";
+                                        }
+                                      }}
+                                      onMouseOut={e => {
+                                        if (!isActive) {
+                                          e.currentTarget.style.color = isDarkMode ? "#cbd5e1" : "#475569";
+                                          e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
+                                          e.currentTarget.style.background = "transparent";
+                                        }
+                                      }}
+                                    >
+                                      <span style={{ fontSize: "14px" }}>{mode.icon}</span>
+                                      <span>{mode.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <StudyNotesContent notes={notes} isDarkMode={isDarkMode} isFocusMode={isFocusPlaying} />
+                        )}
+                      </div>
                     )}
-                  </div>
+                  </>
                 ) : (
                   /* Call to Action Generate notes */
                   <div style={{
@@ -1862,7 +2098,10 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
                       letterSpacing: "-0.02em",
                       color: isDarkMode ? "#ffffff" : "#0f172a"
                     }}>
-                      AI Study Codex
+                      {noteStyle === "interactive" ? "Interactive Story Engine" :
+                       noteStyle === "smart" ? "AI Study Codex" :
+                       noteStyle === "visual" ? "Visual Memory Maps" :
+                       "Standard Study Guide"}
                     </h3>
                     <p style={{ 
                       color: isDarkMode ? "#94a3b8" : "#475569", 
@@ -1872,7 +2111,15 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
                       lineHeight: "1.6",
                       textAlign: "center"
                     }}>
-                      Generate a comprehensive guide for <strong style={{ color: "#ff6a00", background: "none", boxShadow: "none", padding: 0 }}>"{topic && topic.length > 40 ? topic.substring(0, 40) + "..." : topic}"</strong> with syntax comparison matrices, refactoring blueprints, and core interview questions.
+                      {noteStyle === "interactive" ? (
+                        <>Generate step-by-step interactive disclosure, quick quizzes, dynamic pipelines, and code comparisons for <strong style={{ color: "#ff6a00", background: "none", boxShadow: "none", padding: 0 }}>"{topic && topic.length > 40 ? topic.substring(0, 40) + "..." : topic}"</strong>.</>
+                      ) : noteStyle === "smart" ? (
+                        <>Generate a comprehensive guide for <strong style={{ color: "#ff6a00", background: "none", boxShadow: "none", padding: 0 }}>"{topic && topic.length > 40 ? topic.substring(0, 40) + "..." : topic}"</strong> with syntax comparison matrices, refactoring blueprints, and core interview questions.</>
+                      ) : noteStyle === "visual" ? (
+                        <>Generate a highly visual guide prioritizing diagrams, Mermaid charts, flowcharts, and visual story layouts for <strong style={{ color: "#ff6a00", background: "none", boxShadow: "none", padding: 0 }}>"{topic && topic.length > 40 ? topic.substring(0, 40) + "..." : topic}"</strong>.</>
+                      ) : (
+                        <>Generate an exhaustive, traditional study guide layout with definitions and exercises for <strong style={{ color: "#ff6a00", background: "none", boxShadow: "none", padding: 0 }}>"{topic && topic.length > 40 ? topic.substring(0, 40) + "..." : topic}"</strong>.</>
+                      )}
                     </p>
 
                     {/* Note Style Toggle Switch */}
@@ -2769,205 +3016,7 @@ export default function SoloStudyRoom({ video, username, isDarkMode, backendUrl,
         </div>
       )}
 
-      {showInteractiveOverlay && parsedLesson && (
-        <InteractiveLesson
-          lessonData={parsedLesson}
-          onClose={() => {
-            setShowInteractiveOverlay(false);
-            setIsNotesExpanded(false);
-          }}
-          isDarkMode={isDarkMode}
-          isExpanded={isNotesExpanded}
-          onToggleExpand={() => setIsNotesExpanded(prev => !prev)}
-        />
-      )}
+
     </div>
   );
 }
-
-const StudyNotesContent = memo(({ notes, isDarkMode, isFocusMode = false }) => {
-  const sanitizeCode = (rawCode) => {
-    let code = rawCode.trim();
-
-    // 1. Convert space-separated single dashes connecting nodes (e.g. "B - E" or "B - F") to standard flowchart links "-->"
-    code = code.replace(/\b([a-zA-Z0-9_-]+)\s+-\s+([a-zA-Z0-9_-]+)\b/g, "$1 --> $2");
-
-    // 2. Safely normalize long multi-dash arrows (e.g. --->, ---->, ----->) to standard arrows
-    code = code.replace(/-{3,}>/g, "-->");
-    code = code.replace(/-{2,}>/g, "-->");
-    code = code.replace(/={3,}>/g, "==>");
-    code = code.replace(/={2,}>/g, "==>");
-    code = code.replace(/->/g, "-->");
-    code = code.replace(/=>/g, "==>");
-    code = code.replace(/[\u2192\u2794\u279c\u27a1]/g, "-->");
-
-    // Convert invalid link text patterns: "A -- "text" B" or "A -- text B" (without arrows) to valid Mermaid "A -->|text| B"
-    code = code.replace(/\b([a-zA-Z0-9_-]+)\s+--\s+"([^"]+)"\s+([a-zA-Z0-9_-]+)\b/g, "$1 -->|$2| $3");
-    code = code.replace(/\b([a-zA-Z0-9_-]+)\s+--\s+([^"\->\n]+?)\s+([a-zA-Z0-9_-]+)\b/g, (match, n1, text, n2) => {
-      const cleanText = text.trim().replace(/\s+/g, " ");
-      return `${n1} -->|${cleanText}| ${n2}`;
-    });
-
-    // Merge dangling link text/comments into the node label itself
-    code = code.replace(/\b([a-zA-Z0-9_-]+)([\(\[\{])\s*"([\s\S]*?)"\s*([\)\}\]])\s+--\s+"([^"\n]+)"/g, (match, nodeName, openBrack, label, closeBrack, desc) => {
-      const cleanLabel = label.trim();
-      const cleanDesc = desc.trim();
-      return `${nodeName}${openBrack}"${cleanLabel}<br/><b>(${cleanDesc})</b>"${closeBrack}`;
-    });
-    code = code.replace(/\b([a-zA-Z0-9_-]+)([\(\[\{])\s*"([\s\S]*?)"\s*([\)\}\]])\s+--\s+([^"\-\n]+)/g, (match, nodeName, openBrack, label, closeBrack, desc) => {
-      const cleanLabel = label.trim();
-      const cleanDesc = desc.trim();
-      if (cleanDesc === "" || cleanDesc.includes("subgraph") || cleanDesc.includes("end") || cleanDesc.includes("style")) return match;
-      return `${nodeName}${openBrack}"${cleanLabel}<br/><b>(${cleanDesc})</b>"${closeBrack}`;
-    });
-
-    // 3. Sanitize double quotes, spaces inside brackets, and HTML tags nested inside node brackets (handles multi-line declarations)
-    code = code.replace(/([a-zA-Z0-9_-]+)([\(\[\{])\s*"([\s\S]*?)"\s*([\)\}\]])/g, (match, nodeName, openBrack, content, closeBrack) => {
-      const sanitizedContent = content
-        .replace(/"/g, "'")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      return `${nodeName}${openBrack}"${sanitizedContent}"${closeBrack}`;
-    });
-
-    // Process line-by-line for line-level fixes (splitting side-by-side nodes, extra graphs)
-    const lines = code.split("\n");
-    let hasFirstGraph = false;
-    const processedLines = lines.map(line => {
-      let cleanedLine = line;
-
-      // 4. Split side-by-side node definitions on the same line
-      cleanedLine = cleanedLine.replace(/(\"[^\"]*\")\s+([a-zA-Z0-9_-]+)([\(\[\{]\")/g, '$1;\n$2$3');
-      cleanedLine = cleanedLine.replace(/([\)\}\]])\s+([a-zA-Z0-9_-]+)([\(\[\{])/g, '$1;\n$2$3');
-
-      // 5. Clean up redundant graph declarations (e.g. "style M2 fill:...;graph TD")
-      const graphRegex = /\b(graph|flowchart)\s+(TD|LR|TB|BT|RL)\b/gi;
-      if (graphRegex.test(cleanedLine)) {
-        if (!hasFirstGraph) {
-          hasFirstGraph = true;
-        } else {
-          cleanedLine = cleanedLine.replace(graphRegex, "");
-        }
-      }
-
-      return cleanedLine;
-    });
-
-    return processedLines.join("\n");
-  };
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && notes && notes.includes("```mermaid")) {
-      const renderMermaid = async () => {
-        if (!window.mermaid) return;
-        try {
-          window.mermaid.initialize({
-            startOnLoad: false,
-            theme: isDarkMode ? "dark" : "default",
-            securityLevel: "loose",
-            fontFamily: "var(--font-sans)",
-            useMaxWidth: false,
-            flowchart: { useMaxWidth: false, htmlLabels: true },
-            sequence: { useMaxWidth: false },
-            gantt: { useMaxWidth: false }
-          });
-
-          let retries = 0;
-          const attemptRender = async () => {
-            const elements = document.querySelectorAll(".mermaid");
-            const uncompiled = Array.from(elements).filter(el => !el.querySelector("svg") && !el.querySelector(".mermaid-error-box"));
-            
-            if (uncompiled.length === 0) {
-              if (retries < 6) {
-                retries++;
-                setTimeout(attemptRender, 100);
-              }
-              return;
-            }
-
-            for (let i = 0; i < uncompiled.length; i++) {
-              const el = uncompiled[i];
-              const code = sanitizeCode(el.textContent);
-              const id = `mermaid-svg-${Date.now()}-${i}`;
-              try {
-                const { svg } = await window.mermaid.render(id, code);
-                el.innerHTML = svg;
-              } catch (err) {
-                console.error("Failed to render mermaid diagram:", err);
-                const errEl = document.getElementById(id);
-                if (errEl) errEl.remove();
-                const bindEl = document.getElementById(`d${id}`);
-                if (bindEl) bindEl.remove();
-                
-                el.innerHTML = `
-                  <div class="mermaid-error-box" style="
-                    background: ${isDarkMode ? 'rgba(239, 68, 68, 0.05)' : '#fef2f2'};
-                    border: 1px solid ${isDarkMode ? 'rgba(239, 68, 68, 0.2)' : '#fec2c2'};
-                    border-radius: 12px;
-                    padding: 20px;
-                    text-align: left;
-                    font-family: var(--font-sans);
-                    max-width: 600px;
-                    margin: 0 auto;
-                  ">
-                    <div style="display: flex; align-items: center; gap: 8px; color: ${isDarkMode ? '#f87171' : '#dc2626'}; font-weight: 800; font-size: 14.5px; margin-bottom: 8px;">
-                      ⚠️ Unable to Parse Diagram Syntax
-                    </div>
-                    <div style="font-size: 12.5px; color: ${isDarkMode ? '#94a3b8' : '#475569'}; line-height: 1.5; margin-bottom: 12px;">
-                      The AI generated diagram contains a syntax mix-up (e.g. sequence format inside a flowchart). Click the <strong>🔄 Regenerate</strong> button at the top right to try generating again.
-                    </div>
-                    <details style="cursor: pointer;">
-                      <summary style="font-size: 12px; font-weight: 700; color: ${isDarkMode ? '#64748b' : '#94a3b8'}; outline: none;">
-                        View Raw Source Code
-                      </summary>
-                      <pre style="
-                        margin-top: 8px;
-                        padding: 12px;
-                        border-radius: 8px;
-                        background: ${isDarkMode ? '#0d1321' : '#f8fafc'};
-                        color: ${isDarkMode ? '#e2e8f0' : '#0f172a'};
-                        font-size: 12px;
-                        font-family: monospace;
-                        overflow-x: auto;
-                        white-space: pre-wrap;
-                        text-align: left;
-                      ">${code}</pre>
-                    </details>
-                  </div>
-                `;
-              }
-            }
-          };
-
-          await attemptRender();
-        } catch (err) {
-          console.error("Mermaid execution failed:", err);
-        }
-      };
-
-      if (window.mermaid) {
-        renderMermaid();
-      } else {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
-        script.async = true;
-        script.onload = async () => {
-          try {
-            renderMermaid();
-          } catch (err) {
-            console.error("Mermaid script onload run failed:", err);
-          }
-        };
-        document.body.appendChild(script);
-      }
-    }
-  }, [notes, isDarkMode, isFocusMode]);
-
-  return (
-    <div 
-      className={`study-notes-document ${isDarkMode ? "notes-dark" : "notes-light"} ${isFocusMode ? "focus-mode" : ""}`}
-      style={{ lineHeight: "1.8", fontSize: "15px", textAlign: "left" }} 
-      dangerouslySetInnerHTML={{ __html: parseMarkdownToHTML(notes) }} 
-    />
-  );
-});

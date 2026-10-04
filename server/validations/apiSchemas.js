@@ -32,7 +32,9 @@ export const soloXpSchema = z.object({
     videoTitle: z.string().max(500).optional(),
     isRoadmapNode: z.boolean().optional(),
     roadmapTopic: z.string().max(200).optional(),
-    milestoneId: z.string().max(100).optional()
+    milestoneId: z.string().max(100).optional(),
+    watchTime: z.number().int().min(0).optional(),
+    topicName: z.string().max(200).optional()
   }),
   query: z.object({}).optional(),
   params: z.object({}).optional()
@@ -42,7 +44,10 @@ export const cosmeticsSchema = z.object({
   body: z.object({
     banner: z.string().max(1000).optional(),
     avatarFrame: z.string().max(1000).optional(),
-    profileEffect: z.string().max(1000).optional()
+    profileEffect: z.string().max(1000).optional(),
+    avatar: z.string().max(20000).optional(),
+    avatarSeed: z.string().max(200).optional(),
+    username: z.string().max(100).optional()
   }),
   query: z.object({}).optional(),
   params: z.object({}).optional()

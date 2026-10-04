@@ -16,9 +16,51 @@ import SoloStudyRoom from "./features/SoloStudy/SoloStudyRoom";
 import ModeSelection from "./features/GameArena/ModeSelection";
 import CommandCenter from "./features/Admin/CommandCenter";
 import PracticeSheetPage from "./features/Roadmap/PracticeSheetPage";
+import { useTheme, useAudio, useAuth } from "./context";
+import { isTabFeatureLocked, getBottomBarTabs, getDrawerTabs } from "./config/tabsConfig";
 
 export default function AppRouter(props) {
-  const { username, setUsername, avatar, setAvatar, selectedClass, setSelectedClass, isRegistered, setIsRegistered, xp, setXp, level, setLevel, wins, setWins, losses, setLosses, isDarkMode, setIsDarkMode, token, setToken, isMusicMuted, setIsMusicMuted, musicProfile, setMusicProfile, keepMusicInGame, setKeepMusicInGame, showMusicSettings, setShowMusicSettings, showSurpassLimits, setShowSurpassLimits, isExitIntercept, setIsExitIntercept, interceptTrackIdx, setInterceptTrackIdx, showDailyModal, setShowDailyModal, journeyDay, setJourneyDay, energy, setEnergy, isFrozen, setIsFrozen, isBlurred, setIsBlurred, progressAtQuizEntry, setProgressAtQuizEntry, doubleDownQuestions, setDoubleDownQuestions, disabledOptions, setDisabledOptions, leaderboard, setLeaderboard, curatedVideos, setCuratedVideos, selectedVideo, setSelectedVideo, selectedSoloVideo, setSelectedSoloVideo, vsBot, setVsBot, searchQuery, setSearchQuery, activeSearchQuery, setActiveSearchQuery, searchResults, setSearchResults, isSearching, setIsSearching, socket, setSocket, status, setStatus, room, setRoom, opponent, setOpponent, countdown, setCountdown, myProgress, setMyProgress, opponentProgress, setOpponentProgress, opponentWaiting, setOpponentWaiting, opponentSubmitted, setOpponentSubmitted, chatMessages, setChatMessages, chatInput, setChatInput, questions, setQuestions, currentQuestionIdx, setCurrentQuestionIdx, selectedAnswers, setSelectedAnswers, quizTimer, setQuizTimer, gameResults, setGameResults, xpGained, setXpGained, leveledUp, setLeveledUp, handleLogout, cancelMatchmaking, handleSearchSubmit, clearSearch, resetToDashboard, startMatchmaking, handleReadyToPlay, handleSendChat, handleVideoProgress, handleVideoFinished, handleUsePowerup, handleSelectOption, handleDoubleDown, handleHackersClue, submitQuizAnswers, handleNextQuestion, handleStartSoloStudy, handleAddSoloXp, exitAttemptsRef, BACKEND_URL, getRankTitle, triggerSearch, initializeSocketAndRegister, practiceContext, setPracticeContext } = props;
+  const theme = useTheme();
+  const audio = useAudio();
+  const auth = useAuth();
+
+  const isDarkMode = props.isDarkMode ?? theme.isDarkMode;
+  const setIsDarkMode = props.setIsDarkMode ?? theme.setIsDarkMode;
+  const isMusicMuted = props.isMusicMuted ?? audio.isMusicMuted;
+  const setIsMusicMuted = props.setIsMusicMuted ?? audio.setIsMusicMuted;
+  const musicProfile = props.musicProfile ?? audio.musicProfile;
+  const setMusicProfile = props.setMusicProfile ?? audio.setMusicProfile;
+  const keepMusicInGame = props.keepMusicInGame ?? audio.keepMusicInGame;
+  const setKeepMusicInGame = props.setKeepMusicInGame ?? audio.setKeepMusicInGame;
+  const showMusicSettings = props.showMusicSettings ?? audio.showMusicSettings;
+  const setShowMusicSettings = props.setShowMusicSettings ?? audio.setShowMusicSettings;
+
+  const username = props.username ?? auth.username;
+  const setUsername = props.setUsername ?? auth.setUsername;
+  const avatar = props.avatar ?? auth.avatar;
+  const setAvatar = props.setAvatar ?? auth.setAvatar;
+  const selectedClass = props.selectedClass ?? auth.selectedClass;
+  const setSelectedClass = props.setSelectedClass ?? auth.setSelectedClass;
+  const isRegistered = props.isRegistered ?? auth.isRegistered;
+  const setIsRegistered = props.setIsRegistered ?? auth.setIsRegistered;
+  const xp = props.xp ?? auth.xp;
+  const setXp = props.setXp ?? auth.setXp;
+  const level = props.level ?? auth.level;
+  const setLevel = props.setLevel ?? auth.setLevel;
+  const wins = props.wins ?? auth.wins;
+  const setWins = props.setWins ?? auth.setWins;
+  const losses = props.losses ?? auth.losses;
+  const setLosses = props.setLosses ?? auth.setLosses;
+  const token = props.token ?? auth.token;
+  const setToken = props.setToken ?? auth.setToken;
+  const journeyDay = props.journeyDay ?? auth.journeyDay;
+  const setJourneyDay = props.setJourneyDay ?? auth.setJourneyDay;
+  const showDailyModal = props.showDailyModal ?? auth.showDailyModal;
+  const setShowDailyModal = props.setShowDailyModal ?? auth.setShowDailyModal;
+  const handleLogout = props.handleLogout ?? auth.handleLogout;
+  const getRankTitle = props.getRankTitle ?? auth.getRankTitle;
+
+  const { showSurpassLimits, setShowSurpassLimits, isExitIntercept, setIsExitIntercept, interceptTrackIdx, setInterceptTrackIdx, energy, setEnergy, isFrozen, setIsFrozen, isBlurred, setIsBlurred, progressAtQuizEntry, setProgressAtQuizEntry, doubleDownQuestions, setDoubleDownQuestions, disabledOptions, setDisabledOptions, leaderboard, setLeaderboard, curatedVideos, setCuratedVideos, selectedVideo, setSelectedVideo, selectedSoloVideo, setSelectedSoloVideo, vsBot, setVsBot, searchQuery, setSearchQuery, activeSearchQuery, setActiveSearchQuery, searchResults, setSearchResults, isSearching, setIsSearching, socket, setSocket, status, setStatus, room, setRoom, opponent, setOpponent, countdown, setCountdown, myProgress, setMyProgress, opponentProgress, setOpponentProgress, opponentWaiting, setOpponentWaiting, opponentSubmitted, setOpponentSubmitted, chatMessages, setChatMessages, chatInput, setChatInput, questions, setQuestions, currentQuestionIdx, setCurrentQuestionIdx, selectedAnswers, setSelectedAnswers, quizTimer, setQuizTimer, gameResults, setGameResults, xpGained, setXpGained, leveledUp, setLeveledUp, cancelMatchmaking, handleSearchSubmit, clearSearch, resetToDashboard, startMatchmaking, handleReadyToPlay, handleSendChat, handleVideoProgress, handleVideoFinished, handleUsePowerup, handleSelectOption, handleDoubleDown, handleHackersClue, submitQuizAnswers, handleNextQuestion, handleStartSoloStudy, handleAddSoloXp, exitAttemptsRef, BACKEND_URL, triggerSearch, initializeSocketAndRegister, practiceContext, setPracticeContext } = props;
 
   const [isSearchFocused, setIsSearchFocused] = React.useState(false);
   const [isCodingMode, setIsCodingMode] = React.useState(false);
@@ -43,21 +85,7 @@ export default function AppRouter(props) {
   const [featureGates, setFeatureGates] = React.useState({});
   const [lockedFeatureAlert, setLockedFeatureAlert] = React.useState(null);
 
-  // Mapping: tab id -> feature gate config key
-  const TAB_GATE_MAP = {
-    duels: "CLASH_DISABLED",
-    pathfinder: "PATHFINDER_DISABLED",
-    chronos: "CHRONOS_DISABLED",
-    history: "HISTORY_DISABLED",
-    community: "COMMUNITY_DISABLED",
-    rankings: "RANKINGS_DISABLED",
-    profile: "PROFILE_DISABLED",
-  };
-
-  const isTabLocked = (tabId) => {
-    const gateKey = TAB_GATE_MAP[tabId];
-    return gateKey ? !!featureGates[gateKey] : false;
-  };
+  const isTabLocked = (tabId) => isTabFeatureLocked(tabId, featureGates);
 
   const handleGatedTabChange = (tabId) => {
     if (isTabLocked(tabId)) {
@@ -590,7 +618,7 @@ export default function AppRouter(props) {
                   border: isProfileTab ? "1px solid rgba(255, 255, 255, 0.15)" : "1px solid var(--glass-border)", 
                   overflow: "hidden" 
                 }}>
-                  {avatar && avatar.includes('http') ? <img src={avatar} alt="avatar" style={{width: "100%", height: "100%", objectFit: "cover"}}/> : avatar}
+                  {avatar && (avatar.includes('http') || avatar.startsWith('data:')) ? <img src={avatar} alt="avatar" style={{width: "100%", height: "100%", objectFit: "cover"}}/> : avatar}
                 </div>
                 <div className="profile-info" style={{ display: "flex", flexDirection: "column" }}>
                   <div className="profile-name" style={{ fontSize: "14px", fontWeight: "600", color: isProfileTab ? "#ffffff" : "var(--text-light)" }}>{username}</div>
@@ -1044,94 +1072,50 @@ export default function AppRouter(props) {
           boxShadow: "0 10px 30px rgba(0,0,0,0.6)",
           backdropFilter: "blur(20px)",
         }}>
-          <button 
-            onClick={() => handleGatedTabChange("history")} 
-            style={{
-              background: activeTab === "history" ? "rgba(255, 106, 0, 0.1)" : "transparent",
-              border: "none",
-              color: isTabLocked("history") ? "var(--text-muted)" : (activeTab === "history" ? "#ff6a00" : "var(--text-light)"),
-              padding: "10px 14px",
-              borderRadius: "8px",
-              textAlign: "left",
-              fontSize: "13px",
-              fontWeight: "700",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              fontFamily: "var(--font-outfit)",
-              opacity: isTabLocked("history") ? 0.5 : 1
-            }}
-          >
-            <span>{isTabLocked("history") ? "🔒" : "📖"}</span> History
-          </button>
-          <button 
-            onClick={() => handleGatedTabChange("rankings")} 
-            style={{
-              background: activeTab === "rankings" ? "rgba(255, 106, 0, 0.1)" : "transparent",
-              border: "none",
-              color: isTabLocked("rankings") ? "var(--text-muted)" : (activeTab === "rankings" ? "#ff6a00" : "var(--text-light)"),
-              padding: "10px 14px",
-              borderRadius: "8px",
-              textAlign: "left",
-              fontSize: "13px",
-              fontWeight: "700",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              fontFamily: "var(--font-outfit)",
-              opacity: isTabLocked("rankings") ? 0.5 : 1
-            }}
-          >
-            <span>{isTabLocked("rankings") ? "🔒" : "🏆"}</span> Rankings
-          </button>
+          {getDrawerTabs().map((tab) => (
+            <button 
+              key={tab.id}
+              onClick={() => handleGatedTabChange(tab.id)} 
+              style={{
+                background: activeTab === tab.id ? "rgba(255, 106, 0, 0.1)" : "transparent",
+                border: "none",
+                color: isTabLocked(tab.id) ? "var(--text-muted)" : (activeTab === tab.id ? "#ff6a00" : "var(--text-light)"),
+                padding: "10px 14px",
+                borderRadius: "8px",
+                textAlign: "left",
+                fontSize: "13px",
+                fontWeight: "700",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                fontFamily: "var(--font-outfit)",
+                opacity: isTabLocked(tab.id) ? 0.5 : 1
+              }}
+            >
+              <span>{isTabLocked(tab.id) ? "🔒" : tab.icon}</span> {tab.label}
+            </button>
+          ))}
         </div>
       )}
 
       {/* Mobile Bottom Navigation Bar (YouTube style) */}
       {status === "idle" && !isCodingMode && (
         <div className="mobile-bottom-nav">
-          <button 
-            className={`bottom-nav-btn ${activeTab === "duels" ? "bottom-nav-btn-active" : ""}`}
-            onClick={() => handleGatedTabChange("duels")}
-            style={isTabLocked("duels") ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
-          >
-            <span className="bottom-nav-icon">{isTabLocked("duels") ? "🔒" : "🎮"}</span>
-            <span className="bottom-nav-label">Arena</span>
-          </button>
-          <button 
-            className={`bottom-nav-btn ${activeTab === "pathfinder" ? "bottom-nav-btn-active" : ""}`}
-            onClick={() => handleGatedTabChange("pathfinder")}
-            style={isTabLocked("pathfinder") ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
-          >
-            <span className="bottom-nav-icon">{isTabLocked("pathfinder") ? "🔒" : "🧠"}</span>
-            <span className="bottom-nav-label">Pathfinder</span>
-          </button>
-          <button 
-            className={`bottom-nav-btn ${activeTab === "chronos" ? "bottom-nav-btn-active" : ""}`}
-            onClick={() => handleGatedTabChange("chronos")}
-            style={isTabLocked("chronos") ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
-          >
-            <span className="bottom-nav-icon">{isTabLocked("chronos") ? "🔒" : "⏱️"}</span>
-            <span className="bottom-nav-label">Chronos</span>
-          </button>
-          <button 
-            className={`bottom-nav-btn ${activeTab === "community" ? "bottom-nav-btn-active" : ""}`}
-            onClick={() => handleGatedTabChange("community")}
-            style={isTabLocked("community") ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
-          >
-            <span className="bottom-nav-icon">{isTabLocked("community") ? "🔒" : "💬"}</span>
-            <span className="bottom-nav-label">Community</span>
-          </button>
-          <button 
-            className={`bottom-nav-btn ${activeTab === "profile" ? "bottom-nav-btn-active" : ""}`}
-            onClick={() => handleGatedTabChange("profile")}
-            style={isTabLocked("profile") ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
-          >
-            <span className="bottom-nav-icon">{isTabLocked("profile") ? "🔒" : "👤"}</span>
-            <span className="bottom-nav-label">You</span>
-          </button>
+          {getBottomBarTabs().map((tab) => {
+            const locked = isTabLocked(tab.id);
+            return (
+              <button 
+                key={tab.id}
+                className={`bottom-nav-btn ${activeTab === tab.id ? "bottom-nav-btn-active" : ""}`}
+                onClick={() => handleGatedTabChange(tab.id)}
+                style={locked ? { opacity: 0.4, filter: "grayscale(0.6)" } : {}}
+              >
+                <span className="bottom-nav-icon">{locked ? "🔒" : tab.icon}</span>
+                <span className="bottom-nav-label">{tab.id === "profile" ? "You" : (tab.shortLabel || tab.label)}</span>
+              </button>
+            );
+          })}
           <button 
             className={`bottom-nav-btn ${showMoreMenu ? "bottom-nav-btn-active" : ""}`}
             onClick={() => { sound.playClockTick(); setShowMoreMenu(prev => !prev); }}

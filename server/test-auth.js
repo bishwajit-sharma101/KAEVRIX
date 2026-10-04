@@ -6,7 +6,8 @@ import {
   getUserThemeInfo,
   getUserProfile
 } from "./services/authService.js";
-import { loadLeaderboard } from "./services/leaderboardService.js";
+import { getLeaderboard } from "./services/leaderboardService.js";
+import { blobatarUri } from "blobatar/uri";
 
 async function runTests() {
   console.log("=== STARTING AUTH LAYER VERIFICATION ===");
@@ -19,7 +20,7 @@ async function runTests() {
   const testUser = "Neo_" + Math.random().toString(36).substring(7);
   const testPass = "matrixPass123";
   const testClass = "speedrunner";
-  const testAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=Aneka";
+  const testAvatar = blobatarUri("Aneka");
 
   // 2. Register User
   console.log(`\nTesting user registration: "${testUser}"...`);

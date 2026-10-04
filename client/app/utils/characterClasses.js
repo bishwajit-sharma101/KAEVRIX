@@ -3,7 +3,7 @@ export const CHARACTER_CLASSES = {
     id: "doomscroller",
     name: "The Doomscroller",
     description: "Distraction & UI Clutter. Throws irrelevant content at the opponent to break their focus.",
-    avatarSeed: "Felix", // DiceBear seed mapping
+    avatarSeed: "Felix", // Blobatar seed mapping
     skills: [
       { level: 1, name: "TikTok Brain", desc: "Spawns a fake notification on the opponent's screen." },
       { level: 10, name: "Subway Surfer", desc: "Splits the opponent's video screen in half, playing random footage for 5s." },

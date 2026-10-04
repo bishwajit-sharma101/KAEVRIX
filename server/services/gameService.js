@@ -10,6 +10,7 @@ import { updatePlayerStats, getLeaderboard } from "./leaderboardService.js";
 import TelemetryEvent from "../models/TelemetryEvent.js";
 import redisClient from "../config/redis.js";
 import logger from "../config/logger.js";
+import { blobatarUri } from "blobatar/uri";
 
 export const rooms = new Map(); // roomId -> room details (kept for backward compatibility interfaces, though primary is Redis)
 export const activeIntervals = new Map(); // roomId -> { botInterval, botChatInterval, countdownInterval, createdAt }
@@ -291,7 +292,7 @@ export async function createBotMatch(player, videoIdOrMeta, videoId, customVideo
     generatingQuiz: isGenerating,
     players: [
       { socketId: playerSocketId, username: playerMeta.username, avatar: playerMeta.avatar, selectedClass: playerMeta.selectedClass, progress: 0, finished: false, score: 0, answers: [], submitTime: null, ready: false, isBot: false, inVideoXp: 0 },
-      { socketId: `bot_${Math.random().toString(36).substr(2, 5)}`, username: botName, avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${botName}&backgroundColor=transparent`, selectedClass: botClass, progress: 0, finished: false, score: 0, answers: [], submitTime: null, ready: true, isBot: true, promptedInVideoIndices: [], isAnsweringInVideo: false, inVideoXp: 0 }
+      { socketId: `bot_${Math.random().toString(36).substr(2, 5)}`, username: botName, avatar: blobatarUri(botName), selectedClass: botClass, progress: 0, finished: false, score: 0, answers: [], submitTime: null, ready: true, isBot: true, promptedInVideoIndices: [], isAnsweringInVideo: false, inVideoXp: 0 }
     ],
     status: "waiting",
     createdAt: Date.now()

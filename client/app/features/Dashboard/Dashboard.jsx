@@ -7,6 +7,7 @@ import CanvasRuneLoader from "../Shared/CanvasRuneLoader";
 import PathfinderScheduler from "../Roadmap/PathfinderScheduler";
 import StudyHistory from "./StudyHistory";
 import { trackTelemetry, updateScrollDepth, incrementIdleTime, incrementPageDwellTime, incrementRageClicks, resetDeepMetrics } from "../../utils/telemetry.js";
+import { getSidebarTabs } from "../../config/tabsConfig";
 
 const TRENDING_TOPICS = [
   { icon: "⚡", label: "JavaScript", color: "#f59e0b", players: 1420 },
@@ -715,15 +716,7 @@ export default function Dashboard({
     );
   };
 
-  const navItems = [
-    { id: "profile", icon: "👤", label: "Profile" },
-    { id: "duels", icon: "🎮", label: "Arena" },
-    { id: "pathfinder", icon: "🧠", label: "Pathfinder" },
-    { id: "chronos", icon: "⏱️", label: "Chronos" },
-    { id: "history", icon: "📖", label: "History" },
-    { id: "community", icon: "👥", label: "Community" },
-    { id: "rankings", icon: "🏆", label: "Global Rankings" },
-  ];
+  const navItems = getSidebarTabs();
 
   const isProfile = activeTab === "profile";
   const sidebarAccentColor = isProfile ? profileAccentColor : "#ea580c";
@@ -1116,7 +1109,7 @@ export default function Dashboard({
                     <div key={player.username} style={{ display: "flex", alignItems: "center", gap: "14px", padding: "14px 18px", background: player.username?.toLowerCase() === username?.toLowerCase() ? "#fff7ed" : "#f8fafc", borderRadius: "12px", border: player.username?.toLowerCase() === username?.toLowerCase() ? "2px solid #ff6a00" : "1px solid #e2e8f0" }}>
                       <span style={{ width: "28px", textAlign: "center", fontWeight: "900", fontSize: "18px", color: idx === 0 ? "#f59e0b" : idx === 1 ? "#94a3b8" : idx === 2 ? "#b45309" : "#cbd5e1" }}>#{idx + 1}</span>
                       <div style={{ width: "38px", height: "38px", borderRadius: "50%", background: "linear-gradient(135deg, #ff6a00, #ffb300)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", overflow: "hidden" }}>
-                        {player.avatar ? (player.avatar.includes('http') ? <img src={player.avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : player.avatar) : "👤"}
+                        {player.avatar ? ((player.avatar.includes('http') || player.avatar.startsWith('data:')) ? <img src={player.avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : player.avatar) : "👤"}
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: "700", fontSize: "15px", color: "var(--text-light)" }}>{player.username}</div>
@@ -1265,7 +1258,7 @@ export default function Dashboard({
                     }}>
                       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-45deg) scale(1.45)" }}>
                         {player.avatar ? (
-                          player.avatar.includes('http') 
+                          (player.avatar.includes('http') || player.avatar.startsWith('data:')) 
                             ? <img src={player.avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> 
                             : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "var(--bg-dark-surface)" }}>{player.avatar}</div>
                         ) : (

@@ -56,8 +56,9 @@ export async function fetchWithJobPolling(url, options = {}) {
             headers: { "Content-Type": "application/json" }
           });
         } else if (jobStatus.status === "failed") {
-          // If the job failed permanently, throw the error
           throw new Error(jobStatus.error || "Job execution failed");
+        } else if (options.onProgress && jobStatus.progress) {
+          options.onProgress(jobStatus.progress);
         }
         // If pending/active/delayed/waiting, continue polling
       } catch (pollErr) {

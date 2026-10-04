@@ -257,7 +257,7 @@ async function callOpenRouterAPI(prompt, responseMimeType = "text/plain", userId
   const startTime = Date.now();
   try {
     const body = {
-      model: "openai/gpt-oss-120b:free",
+      model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b",
       messages: [{ role: "user", content: prompt }]
     };
     if (responseMimeType === "application/json") {
@@ -308,16 +308,115 @@ async function callOpenRouterAPI(prompt, responseMimeType = "text/plain", userId
   }
 }
 
-async function callAIPipeline(prompt, responseMimeType = "text/plain", userId = null, endpoint = "unknown") {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const useGemini = apiKey && apiKey !== "YOUR_GEMINI_API_KEY_HERE";
+async function callGrokAPI(prompt, responseMimeType = "text/plain", userId = null, endpoint = "unknown", overrideModel = null) {
+  const apiKey = process.env.GROK_CLOUD_API;
+  const model = overrideModel || process.env.GROK_MODEL || "grok-beta";
+  if (!apiKey) {
+    throw new Error("No Grok API key configured");
+  }
 
-  if (useGemini) {
-    try {
-      console.log(`[AI Pipeline] Attempting Gemini API...`);
-      return await callGeminiAPI(prompt, responseMimeType, userId, endpoint);
-    } catch (gemErr) {
-      console.error(`[AI Pipeline] Gemini API failed (${gemErr.message}). Falling back to OpenRouter...`);
+  const startTime = Date.now();
+  try {
+    const body = {
+      model: model,
+      messages: [{ role: "user", content: prompt }]
+    };
+    if (responseMimeType === "application/json") {
+      body.response_format = { type: "json_object" };
+    }
+
+    const isGroq = apiKey.startsWith("gsk_");
+    const endpointUrl = isGroq ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.x.ai/v1/chat/completions";
+
+    let response;
+    let retries = 0;
+    const maxRetries = 3;
+
+    while (retries <= maxRetries) {
+      response = await fetch(endpointUrl, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (!response.ok) {
+        const status = response.status;
+        const errText = await response.text().catch(() => "");
+        
+        if (status === 429 && retries < maxRetries) {
+          retries++;
+          let delayMs = Math.pow(2, retries) * 1000; // Exponential backoff (2s, 4s, 8s)
+          
+          // Try to respect Groq's retry-after header or error message reset time
+          try {
+            const parsedErr = JSON.parse(errText);
+            const msg = parsedErr.error?.message || "";
+            const match = msg.match(/Please try again in ([0-9.]+)s/);
+            if (match && match[1]) {
+              delayMs = Math.max(delayMs, parseFloat(match[1]) * 1000);
+            }
+          } catch (e) {}
+
+          console.warn(`[AI Pipeline] Grok API 429 Rate Limit hit. Retrying in ${Math.round(delayMs)}ms... (Attempt ${retries}/${maxRetries})`);
+          await new Promise(res => setTimeout(res, delayMs));
+          continue;
+        }
+        
+        throw new Error(`Grok API HTTP Error ${status}: ${errText}`);
+      }
+      break;
+    }
+
+    const data = await response.json();
+    const text = data.choices?.[0]?.message?.content;
+    if (!text) {
+      throw new Error("Empty response from Grok API");
+    }
+
+    TelemetryEvent.create({
+      username: "system",
+      eventType: "AI_REQUEST_EXECUTED",
+      metadata: { provider: "grok", model: model, latencyMs: Date.now() - startTime }
+    }).catch(e => console.error(e));
+
+    const usage = data.usage || {};
+    const inputTokens = usage.prompt_tokens || Math.ceil(prompt.length / 4);
+    const outputTokens = usage.completion_tokens || Math.ceil(text.length / 4);
+    trackAICost(userId, endpoint, inputTokens, outputTokens).catch(e => console.error("trackAICost failed:", e));
+
+    return text;
+  } catch (err) {
+    TelemetryEvent.create({
+      username: "system",
+      eventType: "AI_REQUEST_FAILED",
+      metadata: { provider: "grok", model: model, errorMessage: err.message, latencyMs: Date.now() - startTime }
+    }).catch(e => console.error(e));
+    throw err;
+  }
+}
+
+async function callAIPipeline(prompt, responseMimeType = "text/plain", userId = null, endpoint = "unknown") {
+  const grokKey = process.env.GROK_CLOUD_API;
+  const useGrok = grokKey && grokKey !== "";
+  const grokModel = process.env.GROK_MODEL || "grok-beta";
+
+  if (useGrok) {
+    const groqModels = [
+      grokModel, 
+      "llama-3.3-70b-versatile", 
+      "openai/gpt-oss-20b"
+    ];
+    
+    for (const model of groqModels) {
+      try {
+        console.log(`[AI Pipeline] Attempting Grok API (${model})...`);
+        return await callGrokAPI(prompt, responseMimeType, userId, endpoint, model);
+      } catch (err) {
+        console.error(`[AI Pipeline] Grok API failed with ${model} (${err.message}). Trying next fallback...`);
+      }
     }
   }
 
@@ -326,7 +425,8 @@ async function callAIPipeline(prompt, responseMimeType = "text/plain", userId = 
 
   if (useOpenRouter) {
     try {
-      console.log(`[AI Pipeline] Attempting OpenRouter API (openai/gpt-oss-120b:free)...`);
+      const orModel = process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b";
+      console.log(`[AI Pipeline] Attempting OpenRouter API (${orModel})...`);
       return await callOpenRouterAPI(prompt, responseMimeType, userId, endpoint);
     } catch (orErr) {
       console.error(`[AI Pipeline] OpenRouter API failed (${orErr.message}). Falling back to Ollama...`);
@@ -481,7 +581,7 @@ function buildFallbackRoadmap(topic, goal) {
  * Generates a personalized 3-level learning roadmap using Ollama gemma4:e4b or Gemini API.
  * Falls back to template if Ollama is unavailable.
  */
-export async function generateRoadmapFromAnswers(answers, pathfinderMode, options = {}, userId = null) {
+export async function generateRoadmapFromAnswers(answers, pathfinderMode, options = {}, userId = null, onProgress = null) {
   const { isEngineer, devGoal, devLanguage, difficulty } = options;
   
   const qa = answers.map(a => `Q: ${a.question}\nA: ${a.answer}`).join("\n\n");
@@ -530,7 +630,9 @@ ANTI-FILLER CONSTRAINT: Do not create filler milestones to reach 5 levels. If a 
       ? `DYNAMIC MILESTONES: You decide the appropriate number of milestones per level based on the topic's natural complexity. Do not force exactly 12 if the topic requires fewer or more. You MUST generate the detailed milestones for ALL levels (Level 1 to Level ${levelsCount}). Do NOT leave any levels empty.`
       : `DYNAMIC MILESTONES: You decide the appropriate number of milestones per level based on the topic's natural complexity. Do not force exactly 12 if the topic requires fewer or more. Generate the detailed milestones for Level 1 ONLY. Leave the arrays for all subsequent levels (Level 2 to Level ${levelsCount}) empty.`;
   } else {
-    modePrompt = pathfinderMode === 'detailed' ? 'This is a DEEP-DIVE mode interview. You must carefully analyze their specific problems, history, and constraints. Ensure the roadmap is incredibly comprehensive, leaving absolutely no topic out, so they feel fully confident and capable of achieving their dream outcome by the end of Level 3.' : 'Focus EXCLUSIVELY on teaching the BASICS / FOUNDATIONS of the topic extremely well.';
+    modePrompt = pathfinderMode === 'detailed' ? 
+      "This is a DEEP-DIVE mode interview. You must carefully analyze the user's answers to understand EXACTLY what topic they want to learn. Understand the user's request perfectly to build a highly well-defined, properly structured curriculum. DO NOT literally copy their exact casual wording or answers into the milestone titles or descriptions. Instead, formulate a highly professional, well-structured curriculum. For each milestone, clearly state the overarching Topic Name and the specific Sub-topic Name in the title (e.g., 'Graphic Design: Color Theory Fundamentals'). Write the descriptions and keyPoints in a highly relevant, updated way, optimized as if they were high-quality modern YouTube search terms, but formatted professionally. Ensure the roadmap is incredibly comprehensive, leaving absolutely no topic out, so they feel fully confident." 
+      : 'Focus EXCLUSIVELY on teaching the BASICS / FOUNDATIONS of the topic extremely well.';
   }
 
   let jsonStructure = `{
@@ -559,65 +661,220 @@ ANTI-FILLER CONSTRAINT: Do not create filler milestones to reach 5 levels. If a 
     ]
   },
   "level2": {
-    "title": "Level 2 — Core Operations & Logic",
-    "subtitle": "Intermediate Foundations",
+    "title": "Level 2 — Core Operations",
+    "subtitle": "Intermediate concepts",
     "color": "#f59e0b",
-    "milestones": ${useGemini ? `[ /* same array of milestones format as level 1 */ ]` : `[]`}
-  },
-  "level3": {
-    "title": "Level 3 — Basic Applications & Preparation",
-    "subtitle": "Foundational practice",
-    "color": "#8b5cf6",
-    "milestones": ${useGemini ? `[ /* same array of milestones format as level 1 */ ]` : `[]`}
-  }`;
-
-  if (levelsCount === 5) {
-    jsonStructure += `,
-  "level4": {
-    "title": "Level 4 — Advanced Architecture",
-    "subtitle": "Real World Mastery",
-    "color": "#ec4899",
-    "milestones": ${useGemini ? `[ /* same array of milestones format as level 1 */ ]` : `[]`}
-  },
-  "level5": {
-    "title": "Level 5 — Supreme Mastery",
-    "subtitle": "Interview Ready & Expert Applications",
-    "color": "#ef4444",
-    "milestones": ${useGemini ? `[ /* same array of milestones format as level 1 */ ]` : `[]`}
-  }`;
+    "milestones": [ /* same structure as level1.milestones */ ]
   }
-  
-  jsonStructure += `\n}`;
-
+  // Include "level3", "level4", up to "level8" ONLY if the curriculum requires it.
+}`;
   const prompt = `You are an expert learning path designer for the Kaevrix educational gaming platform.
-A user has completed an onboarding interview. Based on their answers, generate a highly personalized, detailed ${levelsCount}-level learning roadmap.
+A user has completed an onboarding interview. Based on their answers, generate a highly personalized, detailed learning roadmap.
 ${modePrompt}
 
 USER INTERVIEW:
 ${qa}
 
 CRITICAL REQUIREMENT:
-1. The generated roadmap MUST cover the essential aspects of the topic.
-2. The levels must be logically connected, starting from basics to practical application, guaranteeing they achieve their goal: "${userReason}".
-3. ${dynamicMilestonesInstruction}
+1. OPTIMIZE FOR: Coverage × Relevance × Personalization × Efficiency. Your goal is "Minimum learning for maximum impact towards the user's specific goal."
+2. SMART TOPIC SELECTION (NOT naive Pareto): For every major area, follow this exact mental process:
+   a) Research broadly — identify ALL candidate topics/subtopics relevant to this domain.
+   b) Rank each candidate by TWO dimensions: (i) how often it appears in real-world assessments, interviews, or practical use for the user's stated goal, AND (ii) whether it is a prerequisite for other important topics.
+   c) Aggressively REMOVE topics that score low on BOTH dimensions (e.g., niche APIs, bleeding-edge proposals, rarely-tested trivia like Temporal API, WeakMap edge cases, etc.).
+   d) KEEP topics that score high on either dimension — even if a concept is rarely tested directly, KEEP IT if it is a prerequisite for understanding other high-value concepts.
+   e) The result should be the SMALLEST curriculum that still provides SUFFICIENT coverage for the user's goal. Not an exhaustive syllabus. Not an arbitrary percentage cut.
+3. DYNAMIC LEVELS & MILESTONES: You have full control over the length and depth of the curriculum. You can generate as many levels as needed (e.g., 3, 5, 8 levels) and as many milestones per level as needed (MAX 12 milestones per level). If the curriculum naturally finishes in a certain level, STOP there. Do not force filler content.
+4. DYNAMIC KEY POINTS (Subtopics): There is NO LIMIT to the number of subtopics (keyPoints). They can have as many as they want per topic to ensure sufficient coverage. A milestone may have 2 key points or 15+ key points depending on how much coverage the subject genuinely requires. NEVER force every milestone to have exactly 3 key points.
+5. PERSONALIZATION: If the user already knows something, mark it as "isRevision": true, compress it, or skip unnecessary depth rather than wasting roadmap space.
+6. TARGET GOAL: If this user completes this roadmap properly, they MUST have covered all important areas reasonably expected to achieve their specific goal, without wasting time on low-value material. Keep it practical; do not create a giant exhaustive syllabus.
 
 Generate a JSON roadmap with this EXACT structure:
 ${jsonStructure}
 
 Rules:
-${useGemini ? `- You MUST generate milestones for ALL levels (Level 1 to Level ${levelsCount}).` : `- DO NOT generate milestones for any level other than Level 1.`}
-- The final milestone of Level 1 must be a Test or Capstone Project.
-- Do NOT hardcode generic keyPoints like "Understand core concepts". You must generate highly specific, dynamic subtopics for the keyPoints.
-- Ensure searchQuery is highly specific so the user gets relevant YouTube videos for that exact subtopic.
+- DO NOT hardcode generic keyPoints like "Understand core concepts". You must generate highly specific, dynamic subtopics for the keyPoints. If the topic is coding-related (like Next.js), ensure you use the most modern standards (e.g., App Router). If it is non-coding (like science, history, business), adapt the terminology and structure appropriately.
+- Milestone titles MUST clearly contain the exact Topic Name and the Sub-topic Name (e.g. "React.js: Understanding Hooks"). Do NOT use the user's exact casual wording from their answers.
+- Ensure searchQuery is highly specific so the user gets relevant YouTube videos for that exact subtopic. Include the current date (${new Date().toLocaleString('default', { month: 'short', year: 'numeric' })}) in the searchQuery to ensure the latest videos. Do NOT use outdated dates like 2024.
 - Level 1 milestone 0 must have status "unlocked", all others "locked".
 - Be extremely detailed, practical, and tailored to the topic "${userTopicShort}".
 
 Return ONLY valid JSON, no markdown.`;
 
-  try {
-    const raw = await callAIPipeline(prompt, "application/json", userId, "/pathfinder/generate");
+  let finalPrompt = prompt;
+  let researchEvidence = "";
+  let wvInstance = null;
+  const wvSessionId = `pathfinder-${Date.now()}`;
 
-    const roadmap = repairAndParseJSON(raw, "pathfinder/generate");
+  if (pathfinderMode === 'research') {
+    try {
+      const { WebVector } = await import("webvector");
+      wvInstance = new WebVector({ store: { mode: 'session' } });
+      
+      // Step 1: Domain Decomposition
+      const domainPrompt = `Analyze the user's answers and their specific learning goal:
+${qa}
+
+GOAL: "Minimum learning for maximum impact towards their specific goal."
+
+Return a JSON object containing a "domains" array of the broad domains required.
+Rules:
+1. Ordered logically for learning.
+2. Only include what is strictly necessary to achieve their specific goal.
+3. Do not generate the curriculum yet. Just the domain names.
+4. Example output: { "domains": ["JavaScript", "React", "Node.js"] }
+Return ONLY a valid JSON object.`;
+
+      const rawDomains = await callAIPipeline(domainPrompt, "application/json", userId, "/pathfinder/domains");
+      let parsedDomainsObj = repairAndParseJSON(rawDomains, "/pathfinder/domains");
+      
+      let domains = [];
+      if (Array.isArray(parsedDomainsObj)) {
+          domains = parsedDomainsObj;
+      } else if (parsedDomainsObj && Array.isArray(parsedDomainsObj.domains)) {
+          domains = parsedDomainsObj.domains;
+      }
+
+      if (!domains || domains.length === 0) {
+         domains = [userTopicShort]; // fallback
+      }
+
+      console.log(`[Pathfinder Research] Domains identified:`, domains);
+
+      let roadmap = {
+        topic: userTopicShort,
+        goal: userGoal,
+        summary: "A dynamically generated, research-backed learning path.",
+        totalVideosEstimated: domains.length * 6,
+        totalEstimatedHours: domains.length * 5,
+        dailyGoal: "Complete one milestone per day",
+        isEngineer: !!isEngineer,
+        devGoal: devGoal || "",
+        difficulty: difficulty || "Medium"
+      };
+
+      if (onProgress) await onProgress({ stage: "domains_analyzed", roadmap });
+
+      if (onProgress) await onProgress({ stage: "domains_analyzed", roadmap });
+
+      let accumulatedContext = [];
+      const colors = ["#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#0ea5e9", "#14b8a6", "#84cc16"];
+
+      // Step 2: Process ONE domain at a time
+      for (let i = 0; i < domains.length && i < 8; i++) {
+        const domain = domains[i];
+        const levelNum = i + 1;
+        const color = colors[i % colors.length];
+        
+        console.log(`[Pathfinder Research] Processing domain ${levelNum}/${domains.length}: ${domain}`);
+
+        // Research the specific domain
+        const wvRes = await wvInstance.research(`latest ${domain} core concepts requirements ${userTopicShort} ${new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} current best practices`, {
+            topK: 4,
+            maxOutputTokens: 3000,
+            sessionId: wvSessionId
+        });
+        
+        const levelPrompt = `You are designing a focused curriculum level for the domain: "${domain}".
+USER CONTEXT:
+${qa}
+
+PREVIOUSLY COVERED DOMAINS:
+${accumulatedContext.join(", ") || "None"}
+
+RESEARCH EVIDENCE FOR ${domain}:
+${wvRes.markdown}
+
+CRITICAL REQUIREMENT:
+1. Generate the milestones for this domain ONLY (MAX 12 milestones). Do not generate other domains.
+2. SMART TOPIC SELECTION: Research broadly within this domain, then rank each candidate subtopic by (i) how often it matters for the user's goal (interview frequency, practical importance) AND (ii) prerequisite importance (does understanding X require understanding Y?). Aggressively remove topics that are low on BOTH dimensions. Keep the smallest set that provides sufficient coverage. Do NOT arbitrarily cut a percentage — cut only genuinely low-value material.
+3. DYNAMIC KEY POINTS (Subtopics): There is NO LIMIT to the number of subtopics (keyPoints). They can have as many as they want per topic. A milestone may have 2 key points or 15+ key points. DO NOT force exactly 3.
+4. Keep it practical. Skip filler. Use "isRevision": true if the user already knows it.
+5. LATEST DATA ONLY: Discard any outdated legacy practices from the evidence. You MUST base your curriculum on the absolute newest, most modern standards and versions.
+
+Generate a JSON object for this level with this exact structure:
+{
+  "title": "Level ${levelNum} — ${domain}",
+  "subtitle": "Short subtitle",
+  "color": "${color}",
+  "milestones": [
+    {
+      "id": "${levelNum}-0",
+      "title": "${domain}: Specific Subtopic",
+      "description": "...",
+      "searchQuery": "Highly specific search query + ${new Date().toLocaleString('default', { month: 'short', year: 'numeric' })}",
+      "keyPoints": ["...", "..."],
+      "estimatedMinutes": 45,
+      "status": "locked",
+      "xpReward": 30,
+      "isRevision": false
+    }
+  ]
+}
+Return ONLY valid JSON.`;
+
+        const rawLevel = await callAIPipeline(levelPrompt, "application/json", userId, `/pathfinder/domain-gen-${levelNum}`);
+        let levelObj = repairAndParseJSON(rawLevel, `/pathfinder/domain-gen-${levelNum}`);
+        if (Array.isArray(levelObj) && levelObj.length > 0) levelObj = levelObj[0];
+        
+        // Domain-level coverage validation & verification
+        const levelSummary = levelObj?.milestones?.map(m => m.title + ": " + m.keyPoints.join(", ")).join("\n");
+        if (levelSummary) {
+           const claimsPrompt = `Extract up to 2 critical technical factual claims from this curriculum summary for verification.
+Curriculum Summary:
+${levelSummary.substring(0, 1500)}
+Return JSON: { "claims": ["claim 1"] }`;
+           try {
+             const rawClaims = await callAIPipeline(claimsPrompt, "application/json", userId, "/pathfinder/extract-claims");
+             const parsedClaimsOutput = repairAndParseJSON(rawClaims) || {};
+             const claims = Array.isArray(parsedClaimsOutput) ? parsedClaimsOutput : (parsedClaimsOutput.claims || []);
+             
+             if (claims.length > 0) {
+               const targetedEvidenceBlocks = [];
+               for (const claim of claims) {
+                  const snippetRes = await wvInstance.research(claim, { sessionId: wvSessionId, topK: 1, maxOutputTokens: 300 });
+                  targetedEvidenceBlocks.push(`CLAIM:\n"${claim}"\nEVIDENCE:\n${snippetRes.markdown}`);
+               }
+               const verifyPrompt = `You are a curriculum auditor. Verify ONLY these claims against evidence. If unsupported, correct the JSON.
+${targetedEvidenceBlocks.join("\n\n---\n\n")}
+JSON:
+${JSON.stringify(levelObj, null, 2)}
+Return ONLY valid JSON with corrections applied if needed.`;
+               const rawVerified = await callAIPipeline(verifyPrompt, "application/json", userId, "/pathfinder/verify-domain");
+               let verifiedObj = repairAndParseJSON(rawVerified);
+               if (Array.isArray(verifiedObj) && verifiedObj.length > 0) verifiedObj = verifiedObj[0];
+               if (verifiedObj && verifiedObj.milestones) levelObj = verifiedObj;
+             }
+           } catch(e) { console.error("[Pathfinder Research] Domain verification skipped:", e.message); }
+        }
+
+        roadmap['level' + levelNum] = levelObj || { title: `Level ${levelNum} - ${domain}`, milestones: [] };
+        accumulatedContext.push(domain);
+        if (onProgress) await onProgress({ stage: "level_generated", levelNum, roadmap });
+      }
+
+      if (roadmap.level1 && roadmap.level1.milestones) {
+         roadmap.level1.milestones.forEach((m, i) => { m.status = i === 0 ? "unlocked" : "locked"; });
+      }
+
+      console.log(`[Pathfinder] Successfully generated domain-by-domain roadmap: "${roadmap.topic}"`);
+      return roadmap;
+
+    } catch (err) {
+      console.error(`[Pathfinder] Research mode failed (${err.message}), falling back to standard generation`);
+      // If research mode completely fails, fallback to standard mode below.
+    }
+  }
+
+  try {
+    const raw = await callAIPipeline(finalPrompt, "application/json", userId, "/pathfinder/generate");
+    
+    console.log("[AI Raw Output Preview]:", raw.substring(0, 800));
+
+    let roadmap = repairAndParseJSON(raw, "pathfinder/generate");
+    if (Array.isArray(roadmap) && roadmap.length > 0) {
+      console.warn("[Pathfinder Research] AI returned roadmap wrapped in an array. Unwrapping...");
+      roadmap = roadmap[0];
+    }
 
     if (!roadmap.level1?.milestones) {
       throw new Error("Invalid roadmap structure from AI");
@@ -643,31 +900,9 @@ Return ONLY valid JSON, no markdown.`;
       }));
     };
 
-    roadmap.level2 = roadmap.level2 || { title: "Level 2 — Core Operations", subtitle: "Intermediate Foundations", color: "#f59e0b" };
-    roadmap.level3 = roadmap.level3 || { title: "Level 3 — Advanced Mastery", subtitle: "Preparation & Tests", color: "#8b5cf6" };
-    
-    if (!useGemini || !roadmap.level2.milestones || roadmap.level2.milestones.length === 0) {
-      roadmap.level2.milestones = createPlaceholders(2);
-    }
-    if (!useGemini || !roadmap.level3.milestones || roadmap.level3.milestones.length === 0) {
-      roadmap.level3.milestones = createPlaceholders(3);
-    }
-
     roadmap.isEngineer = !!isEngineer;
     roadmap.devGoal = devGoal || "";
     roadmap.difficulty = difficulty || "Medium";
-
-    if (levelsCount === 5) {
-      roadmap.level4 = roadmap.level4 || { title: "Level 4 — Real World Mastery", subtitle: "Architecture", color: "#ec4899" };
-      roadmap.level5 = roadmap.level5 || { title: "Level 5 — Supreme Mastery", subtitle: "Interview Ready", color: "#ef4444" };
-      
-      if (!useGemini || !roadmap.level4.milestones || roadmap.level4.milestones.length === 0) {
-        roadmap.level4.milestones = createPlaceholders(4);
-      }
-      if (!useGemini || !roadmap.level5.milestones || roadmap.level5.milestones.length === 0) {
-        roadmap.level5.milestones = createPlaceholders(5);
-      }
-    }
 
     roadmap.level1.milestones.forEach((m, i) => { m.status = i === 0 ? "unlocked" : "locked"; });
 
@@ -921,6 +1156,23 @@ export async function generateStudyNotesAndQuiz(topic, milestone, answers = [], 
     `Segment ${idx + 1} (target timestamp: ${seg.timestamp}s, context range ${seg.timestamp - 90}s to ${seg.timestamp}s):\n"${seg.text}"`
   ).join("\n\n");
 
+  // 1.5. If noteStyle is interview, perform a web search for the latest interview questions and patterns
+  let interviewResearch = "";
+  if (noteStyle === 'interview') {
+    try {
+      const { WebVector } = await import("webvector");
+      const wvInstance = new WebVector({ store: { mode: 'session' } });
+      const wvRes = await wvInstance.research(`latest ${milestone.title} interview questions and concepts for ${topic} ${new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}`, {
+          topK: 4,
+          maxOutputTokens: 2500,
+          sessionId: `notes-${Date.now()}`
+      });
+      interviewResearch = `\nLATEST INTERVIEW RESEARCH FOR ${milestone.title}:\n${wvRes.markdown}\n`;
+    } catch(e) {
+      console.error("[Note Gen] Interview research failed:", e.message);
+    }
+  }
+
   // 2. Prepare goal steering and difficulty steering
   let goalSteering = "";
   if (devGoal === "Job") {
@@ -964,6 +1216,33 @@ Identify 3-4 actual, high-quality questions related to this milestone, with Idea
 ## ⚡ Interactive Practice & Exercises
 Provide 2 small exercises or mental puzzles with answers hidden below.
 `;
+  } else if (noteStyle === 'interview') {
+    notesFormatSpec = `"notes": { "Exact Subtopic Name": "The markdown formatted string for this specific subtopic goes here." }`;
+    notesGuidelines = `
+You are preparing the user specifically for the CollegePur Full Stack Next.js Developer Intern interview on October 10, 2026.
+
+Topic:
+${milestone.title}
+
+Goal:
+Learn ONLY the knowledge required to confidently answer interview questions about this topic.
+
+RESEARCH PRIORITY:
+1. CollegePur-specific interview evidence
+2. Official documentation
+3. Recent junior/fresher frontend/full-stack interview questions
+4. Reputable technical educational sources
+
+${interviewResearch}
+
+Do NOT teach the entire topic.
+
+The guide MUST be broken down strictly by the following subtopics:
+${milestone.keyPoints ? milestone.keyPoints.map(kp => '- ' + kp).join('\\n') : ''}
+
+Your response MUST be an object mapping EACH subtopic EXACTLY to its markdown string.
+
+For the markdown content of each subtopic, write freely and naturally. You do NOT need to follow a strict section-by-section template. Instead, flow naturally: explain the core concepts clearly in a few lines, provide practical code examples, and include highly relevant interview questions. Write it like a professional, engaging cheat-sheet.`;
   } else if (noteStyle === 'visual') {
     notesFormatSpec = `"notes": "The complete markdown formatted study guide text string goes here. Use newlines (\\n) and proper markdown escape sequences."`;
     notesGuidelines = `
@@ -2258,4 +2537,34 @@ Format specification:
     );
     return fallbackDoc;
   }
+}
+
+
+export async function generateDeepDiveQuestion(history, userId) {
+  // history[0] will be the user's answer to "What do you want to learn?"
+  const userTopic = history[0]?.answer || "a complex topic";
+  const prompt = `You are an expert interviewer for a learning path generation platform.
+The user wants to learn about: "${userTopic}".
+We need to understand their exact goals, constraints, prior experience, and learning style to generate the perfect curriculum for them.
+
+Generate 3 to 4 highly relevant follow-up questions to ask the user. 
+For EACH question, you MUST provide 3-4 distinct options for them to choose from.
+The last option for every single question MUST ALWAYS be exactly "Other (Let me write it)".
+
+Respond ONLY in this exact JSON format:
+{
+  "questions": [
+    {
+      "question": "Your highly specific question 1 here?",
+      "options": ["Option 1", "Option 2", "Option 3", "Other (Let me write it)"]
+    },
+    {
+      "question": "Your highly specific question 2 here?",
+      "options": ["Option A", "Option B", "Option C", "Other (Let me write it)"]
+    }
+  ]
+}`;
+
+  const raw = await callAIPipeline(prompt, "application/json", userId, "/pathfinder/deepdive-chat");
+  return repairAndParseJSON(raw, "/pathfinder/deepdive-chat");
 }

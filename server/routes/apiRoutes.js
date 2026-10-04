@@ -284,7 +284,7 @@ router.get("/jobs/:id", requireAuth, async (req, res, next) => {
       error = job.failedReason || "Job execution failed";
     }
 
-    res.json({ id, status: state, result, error });
+    res.json({ id, status: state, progress: job.progress, result, error });
   } catch (err) {
     next(err);
   }
@@ -320,6 +320,17 @@ router.post("/pathfinder/generate", pathfinderDisabledMiddleware, requireAuth, a
       await redisClient.del(lockKey).catch(() => {});
       throw enqueueErr;
     }
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/pathfinder/deepdive-chat", pathfinderDisabledMiddleware, requireAuth, aiLimiter, aiKillSwitchMiddleware, async (req, res, next) => {
+  try {
+    const { history } = req.body;
+    const { generateDeepDiveQuestion } = await import("../geminiService.js");
+    const result = await generateDeepDiveQuestion(history, req.user.userId);
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -547,7 +558,7 @@ router.post("/personalized-feed", requireAuth, async (req, res) => {
 });
 
 router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, next) => {
-  const { xpEarned, videoTitle, isRoadmapNode, roadmapTopic, milestoneId } = req.body;
+  const { xpEarned, videoTitle, isRoadmapNode, roadmapTopic, milestoneId, watchTime, topicName } = req.body;
   const lockKey = `xp-lock:${req.user.userId}:${videoTitle}`;
   const isTest = req.headers["x-kaevrix-cert-test"] === "true";
   try {
@@ -561,7 +572,7 @@ router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, ne
       }
     }
 
-    const result = await addSoloXp(req.user.username, xpEarned, videoTitle);
+    const result = await addSoloXp(req.user.username, xpEarned, videoTitle, watchTime, topicName);
     if (result) {
       await TelemetryEvent.create({
         userId: req.user.userId,
@@ -601,7 +612,7 @@ router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, ne
 });
 
 router.post("/profile/cosmetics", requireAuth, validate(cosmeticsSchema), async (req, res, next) => {
-  const { banner, avatarFrame, profileEffect } = req.body;
+  const { banner, avatarFrame, profileEffect, avatar, avatarSeed } = req.body;
   try {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -609,6 +620,8 @@ router.post("/profile/cosmetics", requireAuth, validate(cosmeticsSchema), async 
     if (banner !== undefined) user.cosmetics.banner = banner;
     if (avatarFrame !== undefined) user.cosmetics.avatarFrame = avatarFrame;
     if (profileEffect !== undefined) user.cosmetics.profileEffect = profileEffect;
+    if (avatarSeed !== undefined) user.cosmetics.avatarSeed = avatarSeed;
+    if (avatar !== undefined) user.avatar = avatar;
     await user.save();
 
     // Clear caches

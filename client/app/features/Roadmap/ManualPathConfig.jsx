@@ -35,7 +35,7 @@ export default function ManualPathConfig({ onRoadmapReady, onBack, isDarkMode })
     
     // Construct the level template
     let levelTemplates = "";
-    for (let i = 1; i <= Math.min(templateLevels, 5); i++) {
+    for (let i = 1; i <= Math.min(templateLevels, 12); i++) {
       levelTemplates += `  "level${i}": {
     "title": "Level ${i} Title",
     "subtitle": "Short focus description",
@@ -179,8 +179,8 @@ CRITICAL RULES:
       return;
     }
 
-    const resolvedMax = maxTopics === "dynamic" ? 12 : maxTopics;
-    const resolvedMaxSub = maxSubtopics === "dynamic" ? 12 : maxSubtopics;
+    const resolvedMax = maxTopics === "dynamic" ? 25 : maxTopics;
+    const resolvedMaxSub = maxSubtopics === "dynamic" ? 25 : maxSubtopics;
 
     // Validate each level
     for (const lvlKey of levelKeys) {
@@ -477,8 +477,8 @@ CRITICAL RULES:
             value={maxTopics}
             onChange={e => setMaxTopics(e.target.value === "dynamic" ? "dynamic" : Number(e.target.value))}
           >
-            <option value="dynamic">✨ Let AI Decide (Dynamic, max 12)</option>
-            {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => (
+            <option value="dynamic">✨ Let AI Decide (Dynamic, max 25)</option>
+            {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25].map(n => (
               <option key={n} value={n}>{n} Nodes max</option>
             ))}
           </select>
@@ -491,8 +491,8 @@ CRITICAL RULES:
             value={maxSubtopics}
             onChange={e => setMaxSubtopics(e.target.value === "dynamic" ? "dynamic" : Number(e.target.value))}
           >
-            <option value="dynamic">✨ Let AI Decide (Dynamic)</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+            <option value="dynamic">✨ Let AI Decide (Dynamic, max 25)</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25].map(n => (
               <option key={n} value={n}>{n} Sub-topics max</option>
             ))}
           </select>

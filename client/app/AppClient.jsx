@@ -6,11 +6,12 @@ import * as sound from "./utils/audio";
 import AppRouter from "./AppRouter";
 import GlobalSplashScreen from "./features/Shared/GlobalSplashScreen";
 import { trackTelemetry } from "./utils/telemetry";
+import { DEFAULT_AVATAR, getBlobatarUrl, isImageAvatar } from "./utils/avatar";
+import { ThemeProvider, AudioProvider, AuthProvider } from "./context";
 
 const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
   ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
   : "";
-const DEFAULT_AVATAR = "https://api.dicebear.com/7.x/bottts/svg?seed=Cypher&backgroundColor=transparent";
 
 // Global lock for silent refresh to prevent concurrent requests during StrictMode double-mounts
 let silentRefreshPromise = null;
@@ -451,13 +452,20 @@ export default function App() {
   }, [leaderboard, username]);
 
   useEffect(() => {
-    // If the user has a legacy emoji avatar, forcefully upgrade them to a cool DiceBear avatar
-    if (avatar && !avatar.includes('http')) {
-      const upgradeUrl = "https://api.dicebear.com/7.x/bottts/svg?seed=Cypher&backgroundColor=transparent";
+    // If the user has a legacy emoji or old dicebear avatar, upgrade them to Blobatar
+    if (avatar && (!isImageAvatar(avatar) || avatar.includes("dicebear.com"))) {
+      const upgradeUrl = getBlobatarUrl(username || "Cypher");
       setAvatar(upgradeUrl);
       localStorage.setItem("kaevrix_avatar", upgradeUrl);
+      if (token) {
+        fetch(`${BACKEND_URL}/api/profile/cosmetics`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ avatar: upgradeUrl })
+        }).catch(console.error);
+      }
     }
-  }, [avatar]);
+  }, [avatar, username, token]);
 
   const submitQuizAnswers = () => {
     if (!socket) return;
@@ -816,7 +824,7 @@ export default function App() {
     setStatus("solo_study");
   };
 
-  const handleAddSoloXp = async (xpEarned, videoTitle) => {
+  const handleAddSoloXp = async (xpEarned, videoTitle, watchTime = 0, topicName = null) => {
     if (!username) return;
     try {
       const res = await fetch(`${BACKEND_URL}/api/solo-xp`, {
@@ -825,7 +833,7 @@ export default function App() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${localStorage.getItem("kaevrix_token") || token}`
         },
-        body: JSON.stringify({ username, xpEarned, videoTitle })
+        body: JSON.stringify({ username, xpEarned, videoTitle, watchTime, topicName })
       });
       if (res.ok) {
         const data = await res.json();
@@ -862,17 +870,21 @@ export default function App() {
 
   const appProps = { username, setUsername, avatar, setAvatar, selectedClass, setSelectedClass, isRegistered, setIsRegistered, xp, setXp, level, setLevel, wins, setWins, losses, setLosses, isDarkMode, setIsDarkMode, token, setToken, isMusicMuted, setIsMusicMuted, musicProfile, setMusicProfile, keepMusicInGame, setKeepMusicInGame, showMusicSettings, setShowMusicSettings, showSurpassLimits, setShowSurpassLimits, isExitIntercept, setIsExitIntercept, interceptTrackIdx, setInterceptTrackIdx, showDailyModal, setShowDailyModal, journeyDay, setJourneyDay, energy, setEnergy, isFrozen, setIsFrozen, isBlurred, setIsBlurred, progressAtQuizEntry, setProgressAtQuizEntry, doubleDownQuestions, setDoubleDownQuestions, disabledOptions, setDisabledOptions, leaderboard, setLeaderboard, curatedVideos, setCuratedVideos, selectedVideo, setSelectedVideo, selectedSoloVideo, setSelectedSoloVideo, vsBot, setVsBot, searchQuery, setSearchQuery, activeSearchQuery, setActiveSearchQuery, searchResults, setSearchResults, isSearching, setIsSearching, socket, setSocket, status, setStatus, room, setRoom, opponent, setOpponent, countdown, setCountdown, myProgress, setMyProgress, opponentProgress, setOpponentProgress, opponentWaiting, setOpponentWaiting, opponentSubmitted, setOpponentSubmitted, chatMessages, setChatMessages, chatInput, setChatInput, questions, setQuestions, currentQuestionIdx, setCurrentQuestionIdx, selectedAnswers, setSelectedAnswers, quizTimer, setQuizTimer, gameResults, setGameResults, xpGained, setXpGained, leveledUp, setLeveledUp, handleLogout, cancelMatchmaking, handleSearchSubmit, clearSearch, resetToDashboard, startMatchmaking, handleReadyToPlay, handleSendChat, handleVideoProgress, handleVideoFinished, handleUsePowerup, handleSelectOption, handleDoubleDown, handleHackersClue, submitQuizAnswers, handleNextQuestion, handleStartSoloStudy, handleAddSoloXp, exitAttemptsRef, BACKEND_URL, getRankTitle, triggerSearch, initializeSocketAndRegister, practiceContext, setPracticeContext };
   return (
-    <>
-      {!isAppReady && (
-        <GlobalSplashScreen onComplete={() => setIsAppReady(true)} />
-      )}
-      <div className="bg-mesh-container">
-        <div className="bg-aurora-blob bg-aurora-primary"></div>
-        <div className="bg-aurora-blob bg-aurora-secondary"></div>
-        <div className="bg-aurora-blob bg-aurora-accent"></div>
-        <div className="bg-noise"></div>
-      </div>
-      <AppRouter {...appProps} />
-    </>
+    <ThemeProvider>
+      <AudioProvider activeStatus={status} isRegistered={isRegistered} showSurpassLimits={showSurpassLimits}>
+        <AuthProvider onSocketRegister={initializeSocketAndRegister}>
+          {!isAppReady && (
+            <GlobalSplashScreen onComplete={() => setIsAppReady(true)} />
+          )}
+          <div className="bg-mesh-container">
+            <div className="bg-aurora-blob bg-aurora-primary"></div>
+            <div className="bg-aurora-blob bg-aurora-secondary"></div>
+            <div className="bg-aurora-blob bg-aurora-accent"></div>
+            <div className="bg-noise"></div>
+          </div>
+          <AppRouter {...appProps} />
+        </AuthProvider>
+      </AudioProvider>
+    </ThemeProvider>
   );
 }

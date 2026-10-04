@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import ReactFlow, { Background, Controls, Handle, Position, MarkerType, ReactFlowProvider, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import ELK from "elkjs/lib/elk.bundled.js";
@@ -293,6 +294,9 @@ export default function InteractiveLesson({
   isExpanded = false,
   onToggleExpand
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const [activeNodeId, setActiveNodeId] = useState(null);
   const [solvedNodeIds, setSolvedNodeIds] = useState(new Set());
   const [failedAttempts, setFailedAttempts] = useState({}); // id -> count
@@ -518,13 +522,21 @@ export default function InteractiveLesson({
     );
   }
 
-  return (
+  const content = (
     <div className={`lesson-container ${isDarkMode ? "dark-theme" : "light-theme"}`}>
       <style>{`
         .lesson-container {
+          ${isExpanded ? `
           position: fixed;
           inset: 0;
-          z-index: 1050;
+          z-index: 99999;
+          ` : `
+          position: relative;
+          width: 100%;
+          height: 100%;
+          flex: 1;
+          border-radius: inherit;
+          `}
           display: flex;
           flex-direction: column;
           font-family: var(--font-sans), 'Inter', sans-serif;
@@ -542,11 +554,15 @@ export default function InteractiveLesson({
           align-items: center;
           justify-content: space-between;
           box-sizing: border-box;
+          flex-shrink: 0;
         }
 
         .lesson-title-area {
           display: flex;
           flex-direction: column;
+          min-width: 0;
+          flex: 1;
+          padding-right: 16px;
         }
         .lesson-subtitle {
           color: #ff6a00;
@@ -554,12 +570,18 @@ export default function InteractiveLesson({
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 1.5px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
         .lesson-title {
           font-size: 18px;
           font-weight: 900;
           margin-top: 2px;
           font-family: var(--font-outfit), 'Outfit', sans-serif;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         /* Split Workspace Frame */
@@ -682,7 +704,7 @@ export default function InteractiveLesson({
           <h1 className="lesson-title">{lessonData.topicName}</h1>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexShrink: 0 }}>
           {/* Collapse/Expand Prerequisite Tree Button */}
           <button
             onClick={() => {
@@ -697,7 +719,8 @@ export default function InteractiveLesson({
               fontWeight: "800",
               display: "flex",
               alignItems: "center",
-              gap: "6px"
+              gap: "6px",
+              whiteSpace: "nowrap"
             }}
             title={isTreeOpen ? "Hide Dependency Tree" : "Show Dependency Tree"}
           >
@@ -711,15 +734,27 @@ export default function InteractiveLesson({
                 onToggleExpand();
               }} 
               className="lesson-btn"
-              style={{ background: "rgba(255,255,255,0.05)", color: "#cbd5e1" }}
+              style={{ background: "rgba(255,255,255,0.05)", color: "#cbd5e1", padding: "12px" }}
               title={isExpanded ? "Collapse to Sidebar" : "Fullscreen"}
             >
-              {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
           )}
 
-          <button onClick={onClose} className="lesson-btn outline">
-            <X size={15} /> Exit
+          <button 
+            onClick={() => {
+              sound.playClockTick();
+              if (isExpanded && onToggleExpand) {
+                onToggleExpand();
+              } else if (onClose) {
+                onClose();
+              }
+            }} 
+            className="lesson-btn outline" 
+            style={{ whiteSpace: "nowrap" }}
+            title={isExpanded ? "Exit Fullscreen" : "Exit Story Mode"}
+          >
+            <X size={15} /> {isExpanded ? "Exit Fullscreen" : "Exit"}
           </button>
         </div>
       </div>
@@ -981,4 +1016,7 @@ export default function InteractiveLesson({
       </div>
     </div>
   );
+
+  if (!mounted) return content;
+  return isExpanded ? createPortal(content, document.body) : content;
 }

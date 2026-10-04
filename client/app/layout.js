@@ -1,4 +1,6 @@
 import "./index.css";
+import "blobatar/motion.css";
+import "blobatar/gaze.css";
 
 export const metadata = {
   title: "Kaevrix",

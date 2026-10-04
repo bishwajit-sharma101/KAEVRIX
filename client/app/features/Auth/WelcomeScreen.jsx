@@ -4,10 +4,12 @@ import * as sound from "../../utils/audio";
 import { CHARACTER_CLASSES } from "../../utils/characterClasses";
 import LandingPage from "./LandingPage";
 
+import { getBlobatarUrl } from "../../utils/avatar";
+
 const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
   ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
   : "";
-const getAvatarUrl = (seed) => `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}&backgroundColor=transparent`;
+const getAvatarUrl = (seed) => getBlobatarUrl(seed);
 
 const CLASS_COLORS = [
   "#a855f7", // Purple (Doomscroller)
@@ -85,7 +87,7 @@ export default function WelcomeScreen({
   const [portalStyle, setPortalStyle] = useState(() => localStorage.getItem("kaevrix_portal_style") || "workspace");
   const [showMusicSettings, setShowMusicSettings] = useState(false);
   
-  const [authMode, setAuthMode] = useState("landing"); // landing, menu, signin, signup
+  const [authMode, setAuthMode] = useState("menu"); // landing, menu, signin, signup
   const [retroShowForm, setRetroShowForm] = useState(false);
   const [retroTipIdx, setRetroTipIdx] = useState(0);
 
@@ -1523,7 +1525,7 @@ export default function WelcomeScreen({
             }}>
               <img
                 src={authMode === "signup" && signUpStep === 1
-                  ? `https://api.dicebear.com/7.x/bottts/svg?seed=${activeClass.avatarSeed || activeClass.id}&backgroundColor=transparent`
+                  ? getBlobatarUrl(activeClass.avatarSeed || activeClass.id)
                   : (authMode === "signin" && recognizedAvatar ? recognizedAvatar : avatar)
                 }
                 alt="Arena character"
@@ -1940,7 +1942,7 @@ export default function WelcomeScreen({
                             transition: "border-color 0.2s, box-shadow 0.2s",
                           }}>
                             <img
-                              src={`https://api.dicebear.com/7.x/bottts/svg?seed=${activeClass.avatarSeed || activeClass.id}&backgroundColor=transparent`}
+                              src={getBlobatarUrl(activeClass.avatarSeed || activeClass.id)}
                               alt={activeClass.name}
                               style={{ width: "85%", height: "85%", objectFit: "contain" }}
                             />

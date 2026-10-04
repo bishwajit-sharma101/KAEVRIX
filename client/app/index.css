@@ -1,4 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap');
+@import "blobatar/motion.css";
+@import "blobatar/gaze.css";
+
+/* Blobatar Eye Gaze Tracking Settings */
+.mo-eyes,
+.mo-root,
+.profile-blobatar-avatar svg {
+  --mo-track-travel: 4px;
+}
 
 /* Custom Theme Variables */
 :root {
@@ -312,6 +321,35 @@ body {
 
 .btn-primary:active {
   transform: translateY(1px);
+}
+
+/* Dynamic Themed Action Buttons */
+.er-btn-themed-medieval {
+  background: linear-gradient(135deg, #8a7343 0%, #5d4b2d 100%) !important;
+  border: 1px solid rgba(212, 175, 55, 0.45) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(138, 115, 67, 0.25) !important;
+  cursor: pointer;
+  transition: all 0.2s ease !important;
+}
+.er-btn-themed-medieval:hover {
+  background: linear-gradient(135deg, #a58e5c 0%, #6f5c3a 100%) !important;
+  border-color: #d4af37 !important;
+  box-shadow: 0 6px 18px rgba(138, 115, 67, 0.4) !important;
+}
+
+.er-btn-themed-neon {
+  background: linear-gradient(135deg, #ff6a00 0%, #c44f00 100%) !important;
+  border: 1px solid rgba(255, 106, 0, 0.4) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(255, 106, 0, 0.25) !important;
+  cursor: pointer;
+  transition: all 0.2s ease !important;
+}
+.er-btn-themed-neon:hover {
+  background: linear-gradient(135deg, #ff8432 0%, #d85700 100%) !important;
+  border-color: #ff6a00 !important;
+  box-shadow: 0 6px 18px rgba(255, 106, 0, 0.4) !important;
 }
 
 .btn-secondary {

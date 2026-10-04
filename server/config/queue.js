@@ -49,7 +49,9 @@ export const aiWorker = new Worker("ai-jobs", async (job) => {
   let result;
   switch (type) {
     case "generate-roadmap":
-      result = await generateRoadmapFromAnswers(data.answers, data.pathfinderMode, data.options, userId);
+      result = await generateRoadmapFromAnswers(data.answers, data.pathfinderMode, data.options, userId, async (progressData) => {
+        await job.updateProgress(progressData);
+      });
       break;
     case "generate-level":
       result = await generateLevelMilestones(data.topic, data.level, data.previousContext, userId);
