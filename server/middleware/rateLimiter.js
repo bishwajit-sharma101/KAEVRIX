@@ -30,8 +30,8 @@ const handleRateLimit = (limiterName) => {
   };
 };
 
-const skipTestRequests = (req) => {
-  return req.headers["x-kaevrix-cert-test"] === "true" || process.env.NODE_ENV === "test";
+const skipTestRequests = () => {
+  return process.env.NODE_ENV === "test";
 };
 
 export const globalLimiter = rateLimit({

@@ -72,26 +72,29 @@ export function highlightJS(code) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 
-  // Highlight comments (double slash or block)
-  html = html.replace(/(\/\/[^\n]*)/g, '<span style="color: #6a737d; font-style: italic;">$1</span>');
-  html = html.replace(/(\/\*[\s\S]*?\*\/)/g, '<span style="color: #6a737d; font-style: italic;">$1</span>');
+  // Use tokens to avoid regex matching inside previously injected HTML attributes
+  html = html.replace(/(\/\/[^\n]*)/g, '###C###$1###E###');
+  html = html.replace(/(\/\*[\s\S]*?\*\/)/g, '###C###$1###E###');
   
-  // Highlight strings (double quotes, single quotes, backticks)
-  html = html.replace(/(["'`])(.*?)\1/g, '<span style="color: #9ecbff;">$1$2$1</span>');
+  html = html.replace(/(["'`])(.*?)\1/g, '###S###$1$2$1###E###');
   
-  // Highlight keywords: let, const, var, function, return, class, import, export, from, if, else, for, while, async, await, new, try, catch, throw
   const keywords = /\b(let|const|var|function|return|class|import|export|from|if|else|for|while|async|await|new|try|catch|throw|default|switch|case|break|continue|typeof|instanceof)\b/g;
-  html = html.replace(keywords, '<span style="color: #ff7b72; font-weight: bold;">$1</span>');
+  html = html.replace(keywords, '###K###$1###E###');
 
-  // Highlight built-ins/globals: console, log, window, document, process, Map, Set, Object, Array, String, Number, Boolean, Symbol, Promise
   const builtins = /\b(console|log|window|document|process|Map|Set|Object|Array|String|Number|Boolean|Symbol|Promise|undefined|null|true|false)\b/g;
-  html = html.replace(builtins, '<span style="color: #79c0ff;">$1</span>');
+  html = html.replace(builtins, '###B###$1###E###');
 
-  // Highlight function calls: foo() -> foo is highlighted
-  html = html.replace(/\b([a-zA-Z0-9_]+)(?=\()/g, '<span style="color: #d2a8ff;">$1</span>');
+  html = html.replace(/\b([a-zA-Z0-9_]+)(?=\()/g, '###F###$1###E###');
+  html = html.replace(/\b(\d+)\b/g, '###N###$1###E###');
 
-  // Highlight numbers
-  html = html.replace(/\b(\d+)\b/g, '<span style="color: #ff9e64;">$1</span>');
+  // Replace tokens with actual HTML spans
+  html = html.replace(/###C###/g, '<span style="color: #6a737d; font-style: italic;">');
+  html = html.replace(/###S###/g, '<span style="color: #9ecbff;">');
+  html = html.replace(/###K###/g, '<span style="color: #ff7b72; font-weight: bold;">');
+  html = html.replace(/###B###/g, '<span style="color: #79c0ff;">');
+  html = html.replace(/###F###/g, '<span style="color: #d2a8ff;">');
+  html = html.replace(/###N###/g, '<span style="color: #ff9e64;">');
+  html = html.replace(/###E###/g, '</span>');
 
   return html;
 }

@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import { 
   joinQueue, 
   leaveQueue, 
@@ -24,8 +25,29 @@ import SystemConfig from "../models/SystemConfig.js";
 export const onlineUsers = new Map();
 
 export function registerSocketHandlers(io) {
+  // Verify JWT on Socket.IO handshake so clients cannot spoof another user's identity
+  io.use((socket, next) => {
+    const token =
+      socket.handshake.auth?.token ||
+      (socket.handshake.headers?.authorization?.startsWith("Bearer ")
+        ? socket.handshake.headers.authorization.split(" ")[1]
+        : null);
+
+    if (!token) {
+      return next(new Error("Unauthorized: Missing socket token"));
+    }
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      socket.user = decoded;
+      socket.username = decoded.username;
+      next();
+    } catch {
+      return next(new Error("Unauthorized: Invalid or expired socket token"));
+    }
+  });
+
   io.on("connection", (socket) => {
-    logger.info(`[Socket] Connected`, { socketId: socket.id });
+    logger.info(`[Socket] Connected`, { socketId: socket.id, username: socket.username });
 
     // H2 fix: Force-disconnect sockets that never authenticate within 30s
     // This prevents the onlineUsers Map from leaking entries during connection storms
@@ -40,20 +62,25 @@ export function registerSocketHandlers(io) {
       logInfrastructureError("SOCKET_ERROR", { message: err.message, stack: err.stack, socketId: socket.id });
     });
 
-    // Presence & Global
-    socket.on("user_login", (username) => {
-      if (!username) return;
+    // Presence & Global — always derive identity from verified JWT, never trust client payload
+    socket.on("user_login", () => {
+      const verifiedUsername = socket.username;
+      if (!verifiedUsername) return;
       clearTimeout(authTimeout);
-      socket.username = username;
-      onlineUsers.set(username, socket.id);
-      logger.info(`[Presence] User is online`, { username, totalOnline: onlineUsers.size });
+      onlineUsers.set(verifiedUsername, socket.id);
+      logger.info(`[Presence] User is online`, { username: verifiedUsername, totalOnline: onlineUsers.size });
       
       // Broadcast presence updates
-      socket.broadcast.emit("user_online", username);
+      socket.broadcast.emit("user_online", verifiedUsername);
     });
 
     socket.on("send_chat_message", async ({ receiver, message }) => {
-      if (!socket.username || !receiver || !message) return;
+      if (!socket.username || typeof receiver !== "string" || typeof message !== "string") return;
+      const cleanReceiver = receiver.trim();
+      const cleanMessage = message.trim();
+      if (!cleanReceiver || !cleanMessage || cleanMessage.length > 2000 || cleanReceiver === socket.username) {
+        return;
+      }
       try {
         const chatDisabled = await SystemConfig.findOne({ key: "CHAT_DISABLED" });
         if (chatDisabled && chatDisabled.value) {
@@ -66,10 +93,10 @@ export function registerSocketHandlers(io) {
           });
           return;
         }
-        const msg = await saveMessage(socket.username, receiver, message);
+        const msg = await saveMessage(socket.username, cleanReceiver, cleanMessage);
         
         // Find target socket if online
-        const targetSocketId = onlineUsers.get(receiver);
+        const targetSocketId = onlineUsers.get(cleanReceiver);
         if (targetSocketId) {
           io.to(targetSocketId).emit("receive_chat_message", msg);
         }

@@ -12,6 +12,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(5000),
   MONTHLY_AI_BUDGET_USD: z.coerce.number().default(100),
+  COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
+  METRICS_TOKEN: z.string().optional(),
 });
 
 export function validateEnv() {

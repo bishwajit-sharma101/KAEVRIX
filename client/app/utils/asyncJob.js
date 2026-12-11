@@ -30,6 +30,7 @@ export async function fetchWithJobPolling(url, options = {}) {
     
     const maxRetries = 180; // 6 minutes max
     let retries = 0;
+    let consecutiveFailures = 0;
     
     while (retries < maxRetries) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -44,10 +45,15 @@ export async function fetchWithJobPolling(url, options = {}) {
         });
         
         if (!pollRes.ok) {
-          // Ignore transient poll request errors (e.g. 502 Bad Gateway during worker restart)
-          console.warn(`Transient polling error (status ${pollRes.status}), retrying...`);
+          consecutiveFailures++;
+          console.warn(`Transient polling error (status ${pollRes.status}), retrying (${consecutiveFailures}/3)...`);
+          if (consecutiveFailures >= 3) {
+            throw new Error(`Failed to fetch job status (HTTP ${pollRes.status}). Please try again.`);
+          }
           continue;
         }
+        
+        consecutiveFailures = 0;
         
         const jobStatus = await pollRes.json();
         if (jobStatus.status === "completed") {
@@ -63,11 +69,15 @@ export async function fetchWithJobPolling(url, options = {}) {
         // If pending/active/delayed/waiting, continue polling
       } catch (pollErr) {
         // If it's the specific "Job execution failed" error we threw, propagate it out
-        if (pollErr.message && (pollErr.message.includes("Job execution failed") || pollErr.message.includes("failed"))) {
+        if (pollErr.message && (pollErr.message.includes("Job execution failed") || pollErr.message.includes("failed") || pollErr.message.includes("Failed to fetch"))) {
           throw pollErr;
         }
-        // Otherwise, it's a network error or fetch failure; log and continue polling
-        console.warn("Transient network error during job polling, retrying...", pollErr);
+        
+        consecutiveFailures++;
+        if (consecutiveFailures >= 3) {
+            throw new Error("Network error during job polling: " + pollErr.message);
+        }
+        console.warn(`Transient network error during job polling, retrying (${consecutiveFailures}/3)...`, pollErr);
       }
     }
     throw new Error("Job polling timed out");

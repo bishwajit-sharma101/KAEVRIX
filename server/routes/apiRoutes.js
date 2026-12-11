@@ -101,10 +101,11 @@ router.get("/curated-videos", (req, res) => res.json(curatedVideos.map(({ questi
 // ----------------------------------------------------
 
 const setTokenCookie = (res, refreshToken) => {
+  const sameSite = process.env.COOKIE_SAMESITE || "lax";
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || sameSite === "none",
+    sameSite,
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   });
 };
@@ -560,28 +561,38 @@ router.post("/personalized-feed", requireAuth, async (req, res) => {
 router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, next) => {
   const { xpEarned, videoTitle, isRoadmapNode, roadmapTopic, milestoneId, watchTime, topicName } = req.body;
   const lockKey = `xp-lock:${req.user.userId}:${videoTitle}`;
-  const isTest = req.headers["x-kaevrix-cert-test"] === "true";
+  // Server-enforced per-request XP ceiling so client cannot farm arbitrary XP
+  const awardedXp = Math.max(0, Math.min(Number(xpEarned) || 0, isRoadmapNode ? 500 : 250));
+  const hourlyKey = `xp-hourly:${req.user.userId}`;
   try {
-    if (!isTest) {
-      // 60-second idempotency guard key
-      const acquired = await redisClient.set(lockKey, "locked", "NX", "EX", 60);
-      if (!acquired) {
-        // Return user details without double-awarding XP to be idempotent
-        const user = await User.findById(req.user.userId).select("-passwordHash -salt -mfaSecret");
-        return res.json(user);
-      }
+    // 60-second idempotency guard key
+    const acquired = await redisClient.set(lockKey, "locked", "NX", "EX", 60);
+    if (!acquired) {
+      // Return user details without double-awarding XP to be idempotent
+      const user = await User.findById(req.user.userId).select("-passwordHash -salt -mfaSecret");
+      return res.json(user);
     }
 
-    const result = await addSoloXp(req.user.username, xpEarned, videoTitle, watchTime, topicName);
+    // Hourly solo XP cap (max 5000 XP/hour per user)
+    const currentHourly = Number((await redisClient.get(hourlyKey)) || 0);
+    if (currentHourly + awardedXp > 5000) {
+      await redisClient.del(lockKey).catch(() => {});
+      return res.status(429).json({ error: "Hourly XP limit reached. Take a breather!" });
+    }
+
+    const result = await addSoloXp(req.user.username, awardedXp, videoTitle, watchTime, topicName);
     if (result) {
+      await redisClient.incrby(hourlyKey, awardedXp).catch(() => {});
+      await redisClient.expire(hourlyKey, 3600).catch(() => {});
+
       await TelemetryEvent.create({
         userId: req.user.userId,
         username: req.user.username,
         eventType: "XP_AWARDED",
-        xpAwarded: xpEarned,
+        xpAwarded: awardedXp,
         ipAddress: req.ip,
         userAgent: req.headers["user-agent"],
-        metadata: { videoTitle, source: "solo", xpBefore: result.xp - xpEarned, xpAfter: result.xp }
+        metadata: { videoTitle, source: "solo", xpBefore: result.xp - awardedXp, xpAfter: result.xp }
       });
       
       if (isRoadmapNode) {
@@ -598,9 +609,7 @@ router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, ne
       
       res.json(result);
     } else {
-      if (!isTest) {
-        await redisClient.del(lockKey).catch(() => {});
-      }
+      await redisClient.del(lockKey).catch(() => {});
       res.status(400).json({ error: "Failed to update solo xp" });
     }
   } catch (e) {
@@ -763,6 +772,47 @@ router.post("/practice-sheet/generate", pathfinderDisabledMiddleware, requireAut
         userId: req.user.userId,
         eventType: "AI_REQUEST_EXECUTED",
         metadata: { endpoint: "/practice-sheet/generate", jobId: job.id }
+      });
+
+      res.status(202).json({ jobId: job.id, status: "pending" });
+    } catch (enqueueErr) {
+      await redisClient.del(lockKey).catch(() => {});
+      throw enqueueErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/pathfinder/subtopic-questions", pathfinderDisabledMiddleware, requireAuth, aiLimiter, aiKillSwitchMiddleware, async (req, res, next) => {
+  const { topic, level, milestone, subtopic } = req.body;
+  if (!topic || !level || !milestone || !subtopic) {
+    return res.status(400).json({ error: "topic, level, milestone, and subtopic are required" });
+  }
+  try {
+    const flag = await SystemConfig.findOne({ key: "NOTES_GEN_DISABLED" });
+    if (flag && flag.value) {
+      return res.status(403).json({ error: "AI questions generation is temporarily disabled." });
+    }
+
+    const payload = { topic, level, milestone, subtopic };
+    const { jobId, isDuplicate, lockKey } = await getOrAcquireAiJobLock(req.user.userId, "gen-sub-qs", payload);
+    
+    if (isDuplicate) {
+      return res.status(202).json({ jobId, status: "pending", deduplicated: true });
+    }
+
+    try {
+      const job = await aiQueue.add("generate-subtopic-questions", {
+        type: "generate-subtopic-questions",
+        userId: req.user.userId,
+        data: payload
+      }, { jobId });
+
+      await TelemetryEvent.create({
+        userId: req.user.userId,
+        eventType: "AI_REQUEST_EXECUTED",
+        metadata: { endpoint: "/pathfinder/subtopic-questions", jobId: job.id, subtopic }
       });
 
       res.status(202).json({ jobId: job.id, status: "pending" });

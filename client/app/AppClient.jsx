@@ -8,10 +8,9 @@ import GlobalSplashScreen from "./features/Shared/GlobalSplashScreen";
 import { trackTelemetry } from "./utils/telemetry";
 import { DEFAULT_AVATAR, getBlobatarUrl, isImageAvatar } from "./utils/avatar";
 import { ThemeProvider, AudioProvider, AuthProvider } from "./context";
+import { getBackendUrl } from "./services/apiClient";
 
-const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-  ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-  : "";
+const BACKEND_URL = getBackendUrl();
 
 // Global lock for silent refresh to prevent concurrent requests during StrictMode double-mounts
 let silentRefreshPromise = null;
@@ -440,7 +439,7 @@ export default function App() {
 
   // Update profile from local storage if existing
   useEffect(() => {
-    if (username) {
+    if (username && Array.isArray(leaderboard)) {
       const localUser = leaderboard.find((u) => u.username.toLowerCase() === username.toLowerCase());
       if (localUser) {
         setXp(localUser.xp);
@@ -552,7 +551,9 @@ export default function App() {
     localStorage.setItem("kaevrix_class", cls);
     setIsRegistered(true);
 
-    const newSocket = io(BACKEND_URL || undefined);
+    const newSocket = io(BACKEND_URL || undefined, {
+      auth: { token: localStorage.getItem("kaevrix_token") || "" }
+    });
     setSocket(newSocket);
 
     // Setup socket listeners

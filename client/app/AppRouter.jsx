@@ -1046,6 +1046,7 @@ export default function AppRouter(props) {
 
       {showDailyModal && (
         <DailyLogin 
+          username={username}
           day={journeyDay} 
           xp={xp}
           level={level}

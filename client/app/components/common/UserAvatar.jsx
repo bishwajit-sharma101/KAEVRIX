@@ -19,8 +19,8 @@ const SIZE_MAP = {
  * Interactive Gaze Blobatar Subcomponent
  * Uses @blobatar/react/gaze with fluid spring-dampened eye tracking.
  */
-function InteractiveBlobatar({ seed, style }) {
-  const { ref: gazeRef } = useGaze({ travel: 4, lookAt: "pointer" });
+function InteractiveBlobatar({ seed, style, gazeTarget = "pointer" }) {
+  const { ref: gazeRef } = useGaze({ travel: 4, lookAt: gazeTarget });
 
   return (
     <div
@@ -49,6 +49,7 @@ export function UserAvatar({
   username,
   size = "md",
   interactiveGaze = false,
+  gazeTarget = undefined,
   frame = null,
   frameStyle = {},
   className = "",
@@ -74,7 +75,7 @@ export function UserAvatar({
     ...style,
   };
 
-  const isInteractive = interactiveGaze && avatarInfo.type === "blobatar";
+  const isInteractive = (interactiveGaze || gazeTarget !== undefined) && avatarInfo.type === "blobatar";
 
   return (
     <div
@@ -91,7 +92,7 @@ export function UserAvatar({
           loading="lazy"
         />
       ) : isInteractive ? (
-        <InteractiveBlobatar seed={avatarInfo.seed} />
+        <InteractiveBlobatar seed={avatarInfo.seed} gazeTarget={gazeTarget !== undefined ? gazeTarget : "pointer"} />
       ) : (
         <img
           src={avatarInfo.src}

@@ -146,8 +146,23 @@ app.get("/readyz", async (req, res) => {
   }
 });
 
-// Metrics endpoint (Prometheus format)
-app.get("/metrics", async (req, res) => {
+// Metrics endpoint (Prometheus format) — restricted in production
+app.get("/metrics", async (req, res, next) => {
+  if (process.env.NODE_ENV === "production") {
+    const metricsToken = process.env.METRICS_TOKEN;
+    const authHeader = req.headers.authorization || "";
+    if (metricsToken) {
+      if (authHeader !== `Bearer ${metricsToken}`) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+    } else {
+      return requireAuth(req, res, () => requireAdmin(req, res, () => sendMetrics(req, res)));
+    }
+  }
+  return sendMetrics(req, res);
+});
+
+async function sendMetrics(req, res) {
   try {
     res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
     const metricsText = await generatePrometheusMetrics();
@@ -156,7 +171,7 @@ app.get("/metrics", async (req, res) => {
     logger.error("Failed to generate metrics", { error: err.message, stack: err.stack });
     res.status(500).send("Error generating metrics");
   }
-});
+}
 
 // Mount API Routes
 app.use("/api/admin", requireAuth, requireAdmin, adminRouter);

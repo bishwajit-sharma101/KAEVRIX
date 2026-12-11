@@ -4,10 +4,9 @@ import PathfinderOnboarding from "./PathfinderOnboarding";
 import PathfinderRoadmap from "./PathfinderRoadmap";
 import ManualPathConfig from "./ManualPathConfig";
 import NoteModePage from "./NoteModePage";
+import { getBackendUrl } from "../../services/apiClient";
 
-const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-  ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-  : "";
+const BACKEND_URL = getBackendUrl();
 
 export default function CognitivePathfinder({ username, onTriggerSearch, onStartSoloStudy, isDarkMode, featureGates = {}, setLockedFeatureAlert, setStatus, practiceContext, setPracticeContext }) {
   const roadmapKey = `kaevrix_roadmap_progress_${username}`;

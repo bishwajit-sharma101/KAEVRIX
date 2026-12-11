@@ -339,11 +339,23 @@ export default function PathfinderRoadmap({ roadmap: initialRoadmap, username, o
 
   const handleAddNewLevel = () => {
     const existingLevels = getExistingLevels();
-    const nextNum = existingLevels.length + 1;
+    let nextNum = existingLevels.length > 0 ? Math.max(...existingLevels.map(l => l.num)) + 1 : 1;
+    
     if (nextNum > 12) {
+      nextNum = -1;
+      for (let i = 1; i <= 12; i++) {
+        if (!existingLevels.some(l => l.num === i)) {
+          nextNum = i;
+          break;
+        }
+      }
+    }
+    
+    if (nextNum === -1 || nextNum > 12) {
       setAddTopicError("Maximum level limit reached (Level 12).");
       return;
     }
+    
     const nextKey = `level${nextNum}`;
     setRoadmap(prev => {
       if (!prev) return prev;

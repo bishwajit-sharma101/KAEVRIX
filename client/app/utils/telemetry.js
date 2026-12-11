@@ -1,3 +1,5 @@
+import { getBackendUrl } from "../services/apiClient";
+
 // Centralized telemetry manager for generating and preserving session & journey tracking IDs.
 export const generateUUID = () => {
   if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
@@ -132,9 +134,7 @@ export const flushTelemetryQueue = async () => {
   const eventsToSend = [...eventQueue];
   eventQueue = [];
 
-  const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-    ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-    : "";
+  const BACKEND_URL = getBackendUrl();
   const token = localStorage.getItem("kaevrix_token");
 
   try {
@@ -162,9 +162,7 @@ if (typeof window !== "undefined") {
 
   const flushImmediate = () => {
     if (eventQueue.length === 0) return;
-    const BACKEND_URL = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-      ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-      : "";
+    const BACKEND_URL = getBackendUrl();
     const url = `${BACKEND_URL}/api/telemetry/track`;
     const payloadBlob = new Blob([JSON.stringify(eventQueue)], { type: "application/json" });
     

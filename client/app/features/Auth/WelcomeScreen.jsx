@@ -1,14 +1,14 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, Play, ShieldCheck, User } from "lucide-react";
 import { fetchWithJobPolling } from "../../utils/asyncJob";
 import * as sound from "../../utils/audio";
 import { CHARACTER_CLASSES } from "../../utils/characterClasses";
-import LandingPage from "./LandingPage";
+import { UserAvatar } from "../../components/common/UserAvatar";
 
 import { getBlobatarUrl } from "../../utils/avatar";
+import { getBackendUrl } from "../../services/apiClient";
 
-const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-  ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-  : "";
+const BACKEND_URL = getBackendUrl();
 const getAvatarUrl = (seed) => getBlobatarUrl(seed);
 
 const CLASS_COLORS = [
@@ -83,29 +83,9 @@ export default function WelcomeScreen({
   keepMusicInGame,
   setKeepMusicInGame
 }) {
-  // Theme styling toggle state: "workspace" or "retro-game"
-  const [portalStyle, setPortalStyle] = useState(() => localStorage.getItem("kaevrix_portal_style") || "workspace");
   const [showMusicSettings, setShowMusicSettings] = useState(false);
-  
-  const [authMode, setAuthMode] = useState("menu"); // landing, menu, signin, signup
-  const [retroShowForm, setRetroShowForm] = useState(false);
-  const [retroTipIdx, setRetroTipIdx] = useState(0);
 
-  const RETRO_TIPS = [
-    "TIP: CORRECT ANSWERS YIELD 50 XP BASE + SPEED BONUS UP TO 10% PER REMAINING SECOND!",
-    "TIP: DOOMSCROLLER CLASS SPECIALIZES IN VISUAL DISRUPTION AND CHAOS!",
-    "TIP: STREAMSIPER CAN FREEZE OPPONENTS TO DELAY THEIR VIDEO PLAYBACK!",
-    "TIP: KEEP AN EYE ON YOUR WATCH ENERGY BAR TO ACTIVATE POWERFUL SIGNATURE ACTIONS!",
-    "TIP: QUESTIONS POP UP DYNAMICALLY BASED ON VIDEO LENGTH IN THE SECOND HALF!",
-    "TIP: REROLL YOUR AVATAR MATRIX SEED TO GENERATE UNIQUE BOT DETAILS!"
-  ];
-
-  useEffect(() => {
-    const tipInterval = setInterval(() => {
-      setRetroTipIdx(prev => (prev + 1) % RETRO_TIPS.length);
-    }, 6000);
-    return () => clearInterval(tipInterval);
-  }, []);
+  const [authMode, setAuthMode] = useState("menu"); // menu, signin, signup
 
   const cycleMusicProfile = () => {
     sound.playClockTick();
@@ -129,6 +109,13 @@ export default function WelcomeScreen({
   // Sign In States
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState(null); // null | "username" | "password"
+  const [pokeCount, setPokeCount] = useState(0);
+  const [isAvatarPoked, setIsAvatarPoked] = useState(false);
+  const [isSubmitHovered, setIsSubmitHovered] = useState(false);
+  const [isPasswordHovered, setIsPasswordHovered] = useState(false);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [loginError, setLoginError] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [recognizedClass, setRecognizedClass] = useState(null);
@@ -162,6 +149,22 @@ export default function WelcomeScreen({
     }, 25);
     return () => clearInterval(interval);
   }, [onboardingQ, signUpStep, authMode]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && (authMode === "signin" || (authMode === "signup" && signUpStep === 1))) {
+        sound.playClockTick();
+        setAuthMode("menu");
+        setLoginUsername("");
+        setLoginPassword("");
+        setLoginError("");
+        setShowLoginPassword(false);
+        setFocusedField(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [authMode, signUpStep]);
 
   const handleQuestionNext = () => {
     if (!onboardingInputVal.trim()) return;
@@ -495,16 +498,6 @@ export default function WelcomeScreen({
     if (scrollRef.current) scrollRef.current.scrollBy({ left: 344, behavior: 'smooth' });
   };
 
-  // Switch between styles helper
-  const handleTogglePortalStyle = () => {
-    sound.playClockTick();
-    const nextStyle = portalStyle === "workspace" ? "retro-game" : "workspace";
-    setPortalStyle(nextStyle);
-    setRetroShowForm(false);
-    setAuthMode("menu");
-    localStorage.setItem("kaevrix_portal_style", nextStyle);
-  };
-
   // Resolve current visual themes
   const activeClassIdToMatch = authMode === "signin" && recognizedClass ? recognizedClass : selectedClassId;
   const activeClass = enhancedClasses.find(c => c.id === activeClassIdToMatch) || enhancedClasses[0];
@@ -516,38 +509,39 @@ export default function WelcomeScreen({
     ? "radial-gradient(ellipse at top, #111827 0%, #000000 100%)" 
     : "radial-gradient(160deg, #fff7ed 0%, #ffedd5 55%, #ffe8cc 100%)";
   const textColor = isDarkMode ? "#ffffff" : "#1c0a00";
-  const textMuted = isDarkMode ? "#9ca3af" : "#92400e";
+  const textMuted = isDarkMode ? "#cbd5e1" : "#78350f";
   const cardBgBase = isDarkMode ? "rgba(255,255,255,0.02)" : "rgba(255,255,255,0.7)";
   const cardBorder = isDarkMode ? "rgba(255,255,255,0.05)" : "rgba(255,106,0,0.2)";
   const inputBg = isDarkMode ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.95)";
-  const labelColor = isDarkMode ? "#9ca3af" : "#92400e";
+  const labelColor = isDarkMode ? "#cbd5e1" : "#78350f";
   const footerBg = isDarkMode ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.85)";
   // In light mode, glow is always orange (not class-based color which can be blue/purple)
   const ambientGlowColor = isDarkMode ? currentThemeColor : "#ff6a00";
+  const isHidingFromPasskey = authMode === "signin" && (focusedField === "password" || (isPasswordHovered && focusedField !== "username"));
 
-  if (authMode === "landing") {
-    return (
-      <LandingPage
-        onStartSignUp={() => {
-          sound.playClockTick();
-          setAuthMode("signup");
-          setSignUpStep(1);
-        }}
-        onStartSignIn={() => {
-          sound.playClockTick();
-          setAuthMode("signin");
-        }}
-        isMusicMuted={isMusicMuted}
-        setIsMusicMuted={setIsMusicMuted}
-        musicProfile={musicProfile}
-        cycleMusic={cycleMusicProfile}
-      />
-    );
-  }
+  const backButtonStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "8px 12px",
+    borderRadius: "8px",
+    background: isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(28,10,0,0.04)",
+    border: `1.5px solid ${isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(28,10,0,0.14)"}`,
+    color: textColor,
+    cursor: "pointer",
+    fontSize: "13px",
+    fontWeight: "600",
+    transition: "transform 0.15s ease, border-color 0.15s ease, background 0.15s ease"
+  };
 
   return (
     <div
       className="welcome-aaa-overlay"
+      onMouseMove={(e) => {
+        const x = (e.clientX / window.innerWidth - 0.5) * 2;
+        const y = (e.clientY / window.innerHeight - 0.5) * 2;
+        setParallax({ x, y });
+      }}
       style={{ 
         position: "fixed", top: 0, left: 0, right: 0, bottom: 0, 
         display: "flex", flexDirection: "column", 
@@ -601,6 +595,47 @@ export default function WelcomeScreen({
         transition: "opacity 0.4s ease-in-out", 
         pointerEvents: "none",
         zIndex: 1
+      }} />
+
+      {/* Top-Left Back Button on Continue (clean, borderless) */}
+      {authMode === "signin" && (
+        <button
+          type="button"
+          onClick={() => { sound.playClockTick(); setAuthMode("menu"); setLoginUsername(""); setLoginPassword(""); setLoginError(""); setShowLoginPassword(false); setFocusedField(null); }}
+          style={{
+            position: "absolute",
+            top: "24px",
+            left: "24px",
+            zIndex: 9999,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "4px 0",
+            background: "transparent",
+            border: "none",
+            color: textMuted,
+            cursor: "pointer",
+            fontSize: "13px",
+            fontWeight: "700",
+            letterSpacing: "0.3px",
+            transition: "color 0.15s ease, transform 0.15s ease",
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = textColor; e.currentTarget.style.transform = "translateX(-3px)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = textMuted; e.currentTarget.style.transform = "translateX(0)"; }}
+        >
+          <ArrowLeft size={15} />
+          <span>Back</span>
+        </button>
+      )}
+
+      {/* Subtle multi-layer stage glow */}
+      <div style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 2,
+        background: `radial-gradient(600px circle at ${50 + parallax.x * 12}% ${50 + parallax.y * 12}%, ${ambientGlowColor}${isDarkMode ? "12" : "0c"}, transparent 70%)`,
+        transition: "background 0.2s ease-out",
       }} />
 
       {/* Theme Toggle (Right) */}
@@ -706,26 +741,8 @@ export default function WelcomeScreen({
         )}
       </div>
 
-      {/* Dimensional Style Switcher (Left) */}
-      <button 
-        onClick={handleTogglePortalStyle}
-        className="dimensional-switch-btn"
-        style={{ 
-          position: "absolute", top: "20px", left: "20px", zIndex: 9999, 
-          background: isDarkMode ? "rgba(255,106,0,0.12)" : "rgba(255, 255, 255, 0.9)", 
-          border: `2px solid ${currentThemeColor}`, 
-          color: textColor, display: "flex", alignItems: "center", gap: "8px", transition: "all 0.2s"
-        }}
-      >
-        <span className={`dimensional-switch-indicator ${portalStyle === "workspace" ? "workspace-active" : "retro-active"}`} />
-        <span style={{ fontFamily: "var(--font-gamer)", fontSize: "11px", fontWeight: "900", letterSpacing: "1px" }}>
-          SWITCH PORTAL DESIGN: <span style={{ color: currentThemeColor }}>{portalStyle === "workspace" ? "WORKSPACE" : "RETRO ARCADE"}</span>
-        </span>
-      </button>
-
-      {/* STYLE 1: WORKSPACE — TRUE GAME INTERFACE */}
-      {portalStyle === "workspace" && signUpStep === 4 && (
-        /* STEP 4 - NEURAL TERMINAL BOOTING (FULL SCREEN) */
+      {/* STEP 4 - NEURAL TERMINAL BOOTING (FULL SCREEN) */}
+      {signUpStep === 4 && (
         <div style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", position: "relative", zIndex: 10 }}>
           <div style={{
             width: "100%", maxWidth: "600px", borderRadius: "20px",
@@ -763,7 +780,7 @@ export default function WelcomeScreen({
         </div>
       )}
 
-      {portalStyle === "workspace" && signUpStep !== 4 && (
+      {signUpStep !== 4 && (
         /* GAME INTERFACE: FULL-SCREEN SPLIT */
         <div style={{
           flex: 1,
@@ -788,14 +805,23 @@ export default function WelcomeScreen({
           }}>
             {/* Kaevrix wordmark */}
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-              <img src="/logo.png?v=2" alt="Kaevrix" style={{ width: "36px", height: "36px", objectFit: "contain" }} />
+              <img
+                src="/logo.png?v=2"
+                alt="Kaevrix"
+                style={{
+                  width: "36px",
+                  height: "36px",
+                  objectFit: "contain",
+                  animation: "logoFloat 3.4s ease-in-out infinite",
+                }}
+              />
               <span style={{
                 fontFamily: "var(--font-gamer)", fontSize: "22px", fontWeight: "900",
                 letterSpacing: "4px", color: textColor,
                 textShadow: isDarkMode ? `0 0 20px ${currentThemeColor}88` : "none"
               }}>Kaevrix</span>
             </div>
-            <div style={{ fontSize: "10px", fontWeight: "800", color: "#ff6a00", letterSpacing: "5px", textTransform: "uppercase", marginBottom: "40px" }}>
+            <div style={{ fontSize: "10px", fontWeight: "800", color: "#ff6a00", letterSpacing: "5px", textTransform: "uppercase", marginBottom: authMode === "menu" ? "36px" : "24px" }}>
               Watch · Quiz · Compete · Ascend
             </div>
 
@@ -888,78 +914,114 @@ export default function WelcomeScreen({
 
             {/* ─── SIGN IN FORM ─── */}
             {authMode === "signin" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
-                <button
-                  onClick={() => { sound.playClockTick(); setAuthMode("landing"); setLoginUsername(""); setLoginPassword(""); setLoginError(""); }}
-                  style={{ background: "transparent", border: "none", color: textMuted, cursor: "pointer", fontSize: "12px", fontWeight: "700", textAlign: "left", padding: "0 0 20px 0", letterSpacing: "1px", display: "flex", alignItems: "center", gap: "6px" }}
-                >
-                  ← BACK TO MAIN MENU
-                </button>
-
-                <div style={{ marginBottom: "28px" }}>
-                  <div style={{ fontFamily: "var(--font-gamer)", fontSize: "28px", fontWeight: "900", letterSpacing: "3px", color: textColor, textTransform: "uppercase" }}>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <div style={{ marginBottom: "24px" }}>
+                  <h1 style={{
+                    fontFamily: "var(--font-gamer)", fontSize: "32px", fontWeight: "900",
+                    letterSpacing: "2px", color: textColor, textTransform: "uppercase",
+                    margin: 0, lineHeight: 1.15
+                  }}>
                     CONTINUE
-                  </div>
-                  <div style={{ fontSize: "12px", color: textMuted, marginTop: "4px", letterSpacing: "1px" }}>
-                    Enter credentials to resume your campaign
-                  </div>
+                  </h1>
+                  <p style={{ fontSize: "14px", color: textMuted, margin: "8px 0 0 0", lineHeight: 1.5 }}>
+                    Pick up right where you left off.
+                  </p>
                 </div>
 
-                <form onSubmit={handleLoginSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                <form onSubmit={handleLoginSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {loginError && (
                     <div style={{
-                      background: "rgba(239,68,68,0.08)", border: "1.5px solid rgba(239,68,68,0.25)",
-                      color: "#ef4444", padding: "12px 16px", borderRadius: "12px", fontSize: "13px",
-                      fontWeight: "700", display: "flex", alignItems: "center", gap: "8px"
+                      background: "rgba(239,68,68,0.08)", border: "2px solid rgba(239,68,68,0.3)",
+                      color: isDarkMode ? "#fca5a5" : "#b91c1c", padding: "12px 16px", borderRadius: "12px", fontSize: "14px",
+                      fontWeight: "600", display: "flex", alignItems: "center", gap: "8px"
                     }}>
-                      🚨 <span>{loginError}</span>
+                      <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                      <span>{loginError}</span>
                     </div>
                   )}
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <label style={{ fontSize: "11px", fontWeight: "800", color: labelColor, letterSpacing: "1px", textTransform: "uppercase" }}>Gamer Tag</label>
-                    <div style={{ position: "relative" }}>
-                      <span style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", fontSize: "16px", opacity: 0.5 }}>👤</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                      <label htmlFor="kaevrix-login-tag" style={{ fontSize: "12px", fontWeight: "700", color: labelColor, letterSpacing: "0.6px", textTransform: "uppercase" }}>
+                        Gamer Tag
+                      </label>
+                      {recognizedClass && (
+                        <span style={{
+                          display: "inline-flex", alignItems: "center", gap: "4px",
+                          fontSize: "11px", fontWeight: "700", color: isDarkMode ? "#34d399" : "#047857",
+                          background: "rgba(16,185,129,0.12)", padding: "2px 8px", borderRadius: "6px"
+                        }}>
+                          <ShieldCheck size={12} />
+                          {activeClass.name}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      style={{ position: "relative" }}
+                      onMouseEnter={() => setIsPasswordHovered(true)}
+                      onMouseLeave={() => setIsPasswordHovered(false)}
+                    >
+                      <User size={16} style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", color: textMuted, pointerEvents: "none" }} />
                       <input
+                        id="kaevrix-login-tag"
                         type="text"
                         value={loginUsername}
                         onChange={(e) => setLoginUsername(e.target.value)}
-                        placeholder="Your tag..."
+                        placeholder="Your gamer tag"
                         required
                         maxLength={15}
                         style={{
-                          width: "100%", background: isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
-                          border: `1.5px solid ${recognizedClass ? currentThemeColor : (isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)")}`,
-                          color: textColor, padding: "15px 20px 15px 46px", borderRadius: "14px",
-                          fontSize: "15px", fontWeight: "700", outline: "none", transition: "all 0.25s",
+                          width: "100%", background: isDarkMode ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.65)",
+                          border: `2px solid ${recognizedClass ? "#10b981" : (isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(28,10,0,0.14)")}`,
+                          color: textColor, padding: "14px 16px 14px 44px", borderRadius: "12px",
+                          fontSize: "16px", fontWeight: "600", outline: "none", transition: "border-color 0.15s ease, box-shadow 0.15s ease",
                           boxSizing: "border-box"
                         }}
-                        onFocus={(e) => { e.currentTarget.style.borderColor = currentThemeColor; e.currentTarget.style.boxShadow = `0 0 0 3px ${currentThemeColor}18`; }}
-                        onBlur={(e) => { e.currentTarget.style.borderColor = recognizedClass ? currentThemeColor : (isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)"); e.currentTarget.style.boxShadow = "none"; }}
+                        onFocus={(e) => { setFocusedField("username"); e.currentTarget.style.borderColor = ambientGlowColor; e.currentTarget.style.boxShadow = `0 0 0 3px ${ambientGlowColor}22`; }}
+                        onBlur={(e) => { setFocusedField(null); e.currentTarget.style.borderColor = recognizedClass ? "#10b981" : (isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(28,10,0,0.14)"); e.currentTarget.style.boxShadow = "none"; }}
                       />
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <label style={{ fontSize: "11px", fontWeight: "800", color: labelColor, letterSpacing: "1px", textTransform: "uppercase" }}>Passkey</label>
-                    <div style={{ position: "relative" }}>
-                      <span style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", fontSize: "16px", opacity: 0.5 }}>🔑</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    <label htmlFor="kaevrix-login-passkey" style={{ fontSize: "12px", fontWeight: "700", color: labelColor, letterSpacing: "0.6px", textTransform: "uppercase" }}>
+                      Passkey
+                    </label>
+                    <div
+                      style={{ position: "relative" }}
+                      onMouseEnter={() => setIsPasswordHovered(true)}
+                      onMouseLeave={() => setIsPasswordHovered(false)}
+                    >
+                      <KeyRound size={16} style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", color: textMuted, pointerEvents: "none" }} />
                       <input
-                        type="password"
+                        id="kaevrix-login-passkey"
+                        type={showLoginPassword ? "text" : "password"}
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        placeholder="••••••••"
+                        placeholder="Your passkey"
                         required
                         style={{
-                          width: "100%", background: isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
-                          border: `1.5px solid ${isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)"}`,
-                          color: textColor, padding: "15px 20px 15px 46px", borderRadius: "14px",
-                          fontSize: "15px", fontWeight: "700", outline: "none", transition: "all 0.25s",
+                          width: "100%", background: isDarkMode ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.65)",
+                          border: `2px solid ${isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(28,10,0,0.14)"}`,
+                          color: textColor, padding: "14px 48px 14px 44px", borderRadius: "12px",
+                          fontSize: "16px", fontWeight: "600", outline: "none", transition: "border-color 0.15s ease, box-shadow 0.15s ease",
                           boxSizing: "border-box"
                         }}
-                        onFocus={(e) => { e.currentTarget.style.borderColor = currentThemeColor; e.currentTarget.style.boxShadow = `0 0 0 3px ${currentThemeColor}18`; }}
-                        onBlur={(e) => { e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)"; e.currentTarget.style.boxShadow = "none"; }}
+                        onFocus={(e) => { setFocusedField("password"); e.currentTarget.style.borderColor = ambientGlowColor; e.currentTarget.style.boxShadow = `0 0 0 3px ${ambientGlowColor}22`; }}
+                        onBlur={(e) => { setFocusedField(null); e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(28,10,0,0.14)"; e.currentTarget.style.boxShadow = "none"; }}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        aria-label={showLoginPassword ? "Hide passkey" : "Show passkey"}
+                        style={{
+                          position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)",
+                          background: "transparent", border: "none", color: textMuted, cursor: "pointer",
+                          padding: "8px", display: "flex", alignItems: "center", justifyContent: "center"
+                        }}
+                      >
+                        {showLoginPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
                     </div>
                   </div>
 
@@ -967,28 +1029,56 @@ export default function WelcomeScreen({
                     type="submit"
                     disabled={isLoggingIn}
                     style={{
-                      background: `linear-gradient(135deg, ${currentThemeColor} 0%, #ff8c00 100%)`,
-                      border: "none", borderRadius: "14px", padding: "17px 20px",
-                      color: "#fff", fontSize: "15px", fontWeight: "900", letterSpacing: "2px",
+                      background: ambientGlowColor,
+                      border: `2px solid ${isDarkMode ? "rgba(255,255,255,0.22)" : "#c2410c"}`,
+                      borderRadius: "12px", padding: "16px 24px",
+                      color: "#fff", fontSize: "15px", fontWeight: "800", letterSpacing: "1.2px",
                       textTransform: "uppercase", cursor: isLoggingIn ? "not-allowed" : "pointer",
-                      boxShadow: `0 8px 30px ${currentThemeColor}40`,
-                      transition: "all 0.25s", marginTop: "8px",
+                      boxShadow: isDarkMode
+                        ? `0 4px 0 color-mix(in srgb, ${ambientGlowColor} 45%, #000), 0 10px 28px ${ambientGlowColor}50`
+                        : `0 4px 0 #c2410c`,
+                      transition: "transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease",
+                      marginTop: "8px",
                       opacity: isLoggingIn ? 0.7 : 1,
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: "8px"
                     }}
-                    onMouseOver={(e) => { if (!isLoggingIn) { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = `0 12px 35px ${currentThemeColor}55`; } }}
-                    onMouseOut={(e) => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = `0 8px 30px ${currentThemeColor}40`; }}
+                    onMouseEnter={() => { if (!isLoggingIn) setIsSubmitHovered(true); }}
+                    onMouseDown={(e) => {
+                      if (!isLoggingIn) {
+                        e.currentTarget.style.transform = "translateY(2px)";
+                        e.currentTarget.style.boxShadow = isDarkMode
+                          ? `0 2px 0 color-mix(in srgb, ${ambientGlowColor} 45%, #000), 0 4px 14px ${ambientGlowColor}40`
+                          : "0 2px 0 #c2410c";
+                      }
+                    }}
+                    onMouseUp={(e) => {
+                      if (!isLoggingIn) {
+                        e.currentTarget.style.transform = "translateY(0)";
+                        e.currentTarget.style.boxShadow = isDarkMode
+                          ? `0 4px 0 color-mix(in srgb, ${ambientGlowColor} 45%, #000), 0 10px 28px ${ambientGlowColor}50`
+                          : "0 4px 0 #c2410c";
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      setIsSubmitHovered(false);
+                      e.currentTarget.style.transform = "translateY(0)";
+                      e.currentTarget.style.boxShadow = isDarkMode
+                        ? `0 4px 0 color-mix(in srgb, ${ambientGlowColor} 45%, #000), 0 10px 28px ${ambientGlowColor}50`
+                        : "0 4px 0 #c2410c";
+                    }}
                   >
-                    {isLoggingIn ? "CONNECTING..." : "▶  ENTER ARENA"}
+                    <Play size={15} fill="currentColor" />
+                    <span>{isLoggingIn ? "Entering..." : "Enter Arena"}</span>
                   </button>
 
-                  <div style={{ textAlign: "center" }}>
-                    <span style={{ fontSize: "12px", color: textMuted }}>No account? </span>
+                  <div style={{ textAlign: "center", marginTop: "8px", fontSize: "13px", color: textMuted }}>
+                    New here?{" "}
                     <button
                       type="button"
                       onClick={() => { sound.playClockTick(); setAuthMode("signup"); setSignUpStep(1); }}
-                      style={{ background: "transparent", border: "none", color: currentThemeColor, fontWeight: "800", cursor: "pointer", fontSize: "12px", padding: 0 }}
+                      style={{ background: "transparent", border: "none", color: isDarkMode ? ambientGlowColor : "#c2410c", fontWeight: "700", cursor: "pointer", fontSize: "13px", padding: 0, textDecoration: "underline", textUnderlineOffset: "3px" }}
                     >
-                      Start New Campaign →
+                      Start a New Game
                     </button>
                   </div>
                 </form>
@@ -998,12 +1088,21 @@ export default function WelcomeScreen({
             {/* ─── SIGN UP STEP 1 — CHARACTER SELECT ─── */}
             {authMode === "signup" && signUpStep === 1 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0", minHeight: "0" }}>
-                <button
-                  onClick={() => { sound.playClockTick(); setAuthMode("landing"); }}
-                  style={{ background: "transparent", border: "none", color: textMuted, cursor: "pointer", fontSize: "12px", fontWeight: "700", textAlign: "left", padding: "0 0 20px 0", letterSpacing: "1px" }}
-                >
-                  ← BACK
-                </button>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "18px" }}>
+                  <button
+                    type="button"
+                    onClick={() => { sound.playClockTick(); setAuthMode("menu"); }}
+                    style={backButtonStyle}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = textColor; e.currentTarget.style.borderColor = currentThemeColor; e.currentTarget.style.transform = "translateX(-2px)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = textMuted; e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.09)"; e.currentTarget.style.transform = "translateX(0)"; }}
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Main Menu</span>
+                  </button>
+                  <span style={{ fontSize: "10px", fontWeight: "800", letterSpacing: "1.8px", color: textMuted, textTransform: "uppercase", opacity: 0.75 }}>
+                    STEP 01 / 03
+                  </span>
+                </div>
 
                 {/* Title */}
                 <div style={{ marginBottom: "28px" }}>
@@ -1114,12 +1213,21 @@ export default function WelcomeScreen({
             {/* ─── SIGN UP STEP 2 — PATHFINDER QUESTIONS ─── */}
             {authMode === "signup" && signUpStep === 2 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
-                <button
-                  onClick={handleQuestionBack}
-                  style={{ background: "transparent", border: "none", color: textMuted, cursor: "pointer", fontSize: "12px", fontWeight: "700", textAlign: "left", padding: "0 0 20px 0", letterSpacing: "1px" }}
-                >
-                  ← BACK
-                </button>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "18px" }}>
+                  <button
+                    type="button"
+                    onClick={handleQuestionBack}
+                    style={backButtonStyle}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = textColor; e.currentTarget.style.borderColor = currentThemeColor; e.currentTarget.style.transform = "translateX(-2px)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = textMuted; e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.09)"; e.currentTarget.style.transform = "translateX(0)"; }}
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Back</span>
+                  </button>
+                  <span style={{ fontSize: "10px", fontWeight: "800", letterSpacing: "1.8px", color: textMuted, textTransform: "uppercase", opacity: 0.75 }}>
+                    STEP 02 / 03
+                  </span>
+                </div>
 
                 <div style={{ marginBottom: "20px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
@@ -1223,12 +1331,21 @@ export default function WelcomeScreen({
             {/* ─── SIGN UP STEP 3 — CREDENTIALS ─── */}
             {authMode === "signup" && signUpStep === 3 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
-                <button
-                  onClick={() => { sound.playClockTick(); setSignUpStep(2); }}
-                  style={{ background: "transparent", border: "none", color: textMuted, cursor: "pointer", fontSize: "12px", fontWeight: "700", textAlign: "left", padding: "0 0 20px 0", letterSpacing: "1px" }}
-                >
-                  ← BACK TO QUESTIONS
-                </button>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "18px" }}>
+                  <button
+                    type="button"
+                    onClick={() => { sound.playClockTick(); setSignUpStep(2); }}
+                    style={backButtonStyle}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = textColor; e.currentTarget.style.borderColor = currentThemeColor; e.currentTarget.style.transform = "translateX(-2px)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = textMuted; e.currentTarget.style.borderColor = isDarkMode ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.09)"; e.currentTarget.style.transform = "translateX(0)"; }}
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Questions</span>
+                  </button>
+                  <span style={{ fontSize: "10px", fontWeight: "800", letterSpacing: "1.8px", color: textMuted, textTransform: "uppercase", opacity: 0.75 }}>
+                    STEP 03 / 03
+                  </span>
+                </div>
 
                 <div style={{ marginBottom: "22px" }}>
                   <div style={{ fontFamily: "var(--font-gamer)", fontSize: "24px", fontWeight: "900", letterSpacing: "3px", color: textColor }}>
@@ -1262,7 +1379,11 @@ export default function WelcomeScreen({
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontSize: "11px", fontWeight: "800", color: labelColor, letterSpacing: "1px", textTransform: "uppercase" }}>Gamer Tag</label>
-                    <div style={{ position: "relative" }}>
+                    <div
+                      style={{ position: "relative" }}
+                      onMouseEnter={() => setIsPasswordHovered(true)}
+                      onMouseLeave={() => setIsPasswordHovered(false)}
+                    >
                       <span style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", fontSize: "16px", opacity: 0.5 }}>👤</span>
                       <input
                         type="text"
@@ -1285,7 +1406,11 @@ export default function WelcomeScreen({
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     <label style={{ fontSize: "11px", fontWeight: "800", color: labelColor, letterSpacing: "1px", textTransform: "uppercase" }}>Passkey</label>
-                    <div style={{ position: "relative" }}>
+                    <div
+                      style={{ position: "relative" }}
+                      onMouseEnter={() => setIsPasswordHovered(true)}
+                      onMouseLeave={() => setIsPasswordHovered(false)}
+                    >
                       <span style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", fontSize: "16px", opacity: 0.5 }}>🔑</span>
                       <input
                         type="password"
@@ -1511,23 +1636,160 @@ export default function WelcomeScreen({
               </>
             )}
 
-            {/* Breathing character avatar */}
-            <div className="retro-breathing-character" style={{
+            {/* Grounded Stage Horizon (Layer 1 — 0.25x parallax) */}
+            <div style={{
+              position: "absolute",
+              bottom: "56px",
+              width: "420px",
+              height: "96px",
+              borderRadius: "50%",
+              background: isDarkMode
+                ? `radial-gradient(ellipse at center, ${ambientGlowColor}24 0%, transparent 72%)`
+                : `radial-gradient(ellipse at center, rgba(255,106,0,0.16) 0%, transparent 72%)`,
+              borderTop: `1.5px solid ${isDarkMode ? `${ambientGlowColor}33` : "rgba(255,106,0,0.18)"}`,
+              transform: `translate3d(${parallax.x * 5}px, ${parallax.y * 3}px, 0)`,
+              transition: "transform 0.35s ease-out",
+              pointerEvents: "none",
+              zIndex: 1,
+            }} />
+
+            {/* Mid-ground peeking squad Blobatars (stationary, shown outside signup step 1) */}
+            {!(authMode === "signup" && signUpStep === 1) && (
+              <>
+                <div style={{
+                  position: "absolute",
+                  bottom: "128px",
+                  left: "calc(50% - 210px)",
+                  width: "82px",
+                  height: "82px",
+                  opacity: isDarkMode ? 0.55 : 0.7,
+                  filter: `drop-shadow(0 8px 16px ${isDarkMode ? "rgba(0,0,0,0.5)" : "rgba(255,106,0,0.18)"})`,
+                  transform: isHidingFromPasskey
+                    ? "perspective(500px) rotateY(32deg) translateX(8px) rotate(10deg)"
+                    : `translateY(${isSubmitHovered ? -8 : 0}px) rotate(-8deg)`,
+                  transition: "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+                  pointerEvents: "none",
+                  zIndex: 2,
+                }}>
+                  <div style={{ width: "100%", height: "100%", animation: "squadBreathe 3.4s ease-in-out infinite" }}>
+                    <UserAvatar seed="speedrunner" size="full" gazeTarget={isHidingFromPasskey ? { x: 5000, y: 420 } : "rest"} alt="Squadmate" />
+                  </div>
+                </div>
+                <div style={{
+                  position: "absolute",
+                  bottom: "136px",
+                  right: "calc(50% - 215px)",
+                  width: "74px",
+                  height: "74px",
+                  opacity: isDarkMode ? 0.5 : 0.65,
+                  filter: `drop-shadow(0 8px 16px ${isDarkMode ? "rgba(0,0,0,0.5)" : "rgba(255,106,0,0.18)"})`,
+                  transform: isHidingFromPasskey
+                    ? "perspective(500px) rotateY(32deg) translateX(10px) rotate(14deg)"
+                    : `translateY(${isSubmitHovered ? -10 : 0}px) rotate(9deg)`,
+                  transition: "transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)",
+                  pointerEvents: "none",
+                  zIndex: 2,
+                }}>
+                  <div style={{ width: "100%", height: "100%", animation: "squadBreathe 3.9s ease-in-out 0.9s infinite" }}>
+                    <UserAvatar seed="vibechecker" size="full" gazeTarget={isHidingFromPasskey ? { x: 5000, y: 420 } : "rest"} alt="Squadmate" />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Interactive character dialogue bubble on Continue */}
+            {authMode === "signin" && (
+              <div style={{
+                position: "relative",
+                zIndex: 5,
+                marginBottom: "16px",
+                padding: "10px 18px",
+                borderRadius: "14px",
+                background: isDarkMode ? "rgba(17,24,39,0.88)" : "rgba(255,255,255,0.92)",
+                border: `2px solid ${loginError ? "#ef4444" : (recognizedClass ? "#10b981" : (isDarkMode ? "rgba(255,255,255,0.16)" : "rgba(28,10,0,0.14)"))}`,
+                boxShadow: isDarkMode ? "0 8px 24px rgba(0,0,0,0.35)" : "0 6px 18px rgba(28,10,0,0.08)",
+                fontSize: "13px",
+                fontWeight: "600",
+                color: loginError ? "#ef4444" : textColor,
+                textAlign: "center",
+                maxWidth: "280px",
+                transform: `translate3d(${parallax.x * 14}px, ${parallax.y * 8}px, 0)`,
+                transition: "transform 0.3s ease-out, border-color 0.2s ease",
+              }}>
+                {loginError
+                  ? "Hmm, that didn’t match."
+                  : isAvatarPoked
+                    ? ["Hey, that tickles!", "Eyes on the arena!", "Ready when you are!"][pokeCount % 3]
+                    : isSubmitHovered
+                      ? "Let’s go!"
+                      : isHidingFromPasskey
+                        ? "Looking away—your secret’s safe."
+                        : recognizedClass
+                          ? `Welcome back, ${loginUsername.trim()}.`
+                          : focusedField === "username"
+                            ? "Who’s stepping into the arena?"
+                            : "Ready for another round?"}
+                <div style={{
+                  position: "absolute",
+                  bottom: "-7px",
+                  left: "50%",
+                  transform: "translateX(-50%) rotate(45deg)",
+                  width: "10px",
+                  height: "10px",
+                  background: isDarkMode ? "rgba(17,24,39,0.95)" : "rgba(255,255,255,0.96)",
+                  borderRight: `2px solid ${loginError ? "#ef4444" : (recognizedClass ? "#10b981" : (isDarkMode ? "rgba(255,255,255,0.16)" : "rgba(28,10,0,0.14)"))}`,
+                  borderBottom: `2px solid ${loginError ? "#ef4444" : (recognizedClass ? "#10b981" : (isDarkMode ? "rgba(255,255,255,0.16)" : "rgba(28,10,0,0.14)"))}`,
+                }} />
+              </div>
+            )}
+
+            {/* Breathing & interactive gaze character avatar (Layer 2 — 0.8x parallax) */}
+            <div
+              className="retro-breathing-character"
+              onClick={() => {
+                sound.playClockTick();
+                setPokeCount((c) => c + 1);
+                setIsAvatarPoked(true);
+                setTimeout(() => setIsAvatarPoked(false), 1200);
+              }}
+              title="Say hi!"
+              style={{
               position: "relative",
               zIndex: 3,
               width: "260px", height: "260px",
-              filter: `drop-shadow(0 0 40px ${ambientGlowColor}${isDarkMode ? "bb" : "88"})`,
-              transition: "filter 0.4s ease",
+              cursor: "pointer",
+              filter: authMode === "signin"
+                ? `drop-shadow(0 0 ${recognizedClass || isSubmitHovered ? "48px" : "40px"} ${recognizedClass ? "#10b98199" : `${ambientGlowColor}${isDarkMode ? "cc" : "88"}`})`
+                : `drop-shadow(0 0 40px ${ambientGlowColor}${isDarkMode ? "bb" : "88"})`,
+              transform: isAvatarPoked
+                ? `translate3d(${parallax.x * 16}px, ${parallax.y * 10 - 8}px, 0) scale(1.08, 0.94)`
+                : authMode === "signin"
+                  ? (isHidingFromPasskey
+                      ? `translate3d(${parallax.x * 16 + 22}px, ${parallax.y * 10}px, 0) perspective(700px) rotateY(34deg) rotate(8deg) scale(1.02)`
+                      : isSubmitHovered
+                        ? `translate3d(${parallax.x * 16}px, ${parallax.y * 10 - 8}px, 0) scale(1.08)`
+                        : recognizedClass
+                          ? `translate3d(${parallax.x * 16}px, ${parallax.y * 10 - 6}px, 0) scale(1.06)`
+                          : `translate3d(${parallax.x * 16}px, ${parallax.y * 10 - 3}px, 0) scale(1.03)`)
+                  : `translate3d(${parallax.x * 14}px, ${parallax.y * 8}px, 0) scale(1)`,
+              transition: "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease",
               marginBottom: "20px",
-              animation: authMode === "signup" && signUpStep === 1 && carouselDir
-                ? `carouselSlide${carouselDir === 'right' ? 'Out' : 'In'} 0.2s ease`
-                : undefined,
+              animation: loginError && authMode === "signin"
+                ? "avatarHeadShake 0.4s ease"
+                : (authMode === "signup" && signUpStep === 1 && carouselDir
+                    ? `carouselSlide${carouselDir === 'right' ? 'Out' : 'In'} 0.2s ease`
+                    : undefined),
             }}>
-              <img
-                src={authMode === "signup" && signUpStep === 1
-                  ? getBlobatarUrl(activeClass.avatarSeed || activeClass.id)
-                  : (authMode === "signin" && recognizedAvatar ? recognizedAvatar : avatar)
-                }
+              <UserAvatar
+                user={authMode === "signup" && signUpStep === 1
+                  ? undefined
+                  : (authMode === "signin" && recognizedAvatar ? recognizedAvatar : avatar)}
+                seed={authMode === "signup" && signUpStep === 1
+                  ? (activeClass.avatarSeed || activeClass.id)
+                  : (authMode === "signin" && loginUsername.trim().length >= 3 ? loginUsername.trim() : activeClass.avatarSeed || activeClass.id)}
+                size="full"
+                interactiveGaze={true}
+                gazeTarget={isHidingFromPasskey ? { x: 5000, y: 420 } : "pointer"}
                 alt="Arena character"
                 className={isGlitching ? "glitch-active" : ""}
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
@@ -1569,6 +1831,15 @@ export default function WelcomeScreen({
                     />
                   ))}
                 </div>
+              ) : authMode === "signin" ? (
+                <div style={{
+                  fontSize: "11px",
+                  color: recognizedClass ? "#10b981" : textMuted,
+                  fontWeight: "700",
+                  letterSpacing: "1px",
+                }}>
+                  {recognizedClass ? "Profile found" : "Continue journey"}
+                </div>
               ) : (
                 <div style={{ fontSize: "10px", color: "#10b981", fontWeight: "800", letterSpacing: "2px", textTransform: "uppercase" }}>
                   ● SYSTEM ONLINE
@@ -1576,758 +1847,29 @@ export default function WelcomeScreen({
               )}
             </div>
 
-            {/* Stats mini display top-right corner — hide during class select (shown in left panel) */}
-            {authMode !== "signup" || signUpStep !== 1 ? (
-            <div style={{
-              position: "absolute", top: "30px", right: "30px",
-              display: "flex", flexDirection: "column", gap: "8px",
-              opacity: 0.6,
-              pointerEvents: "none",
-            }}>
-              {[
-                { label: "FOCUS", value: classStats.focus },
-                { label: "SPEED", value: classStats.speed },
-                { label: "CHAOS", value: classStats.chaos },
-              ].map(s => (
-                <div key={s.label} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontSize: "9px", color: textMuted, fontWeight: "800", letterSpacing: "1px", width: "40px" }}>{s.label}</span>
-                  <div style={{ width: "70px", height: "4px", background: isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(255,106,0,0.12)", borderRadius: "2px", overflow: "hidden" }}>
-                    <div style={{ width: `${s.value}%`, height: "100%", background: ambientGlowColor, borderRadius: "2px", transition: "width 0.4s ease" }} />
-                  </div>
-                  <span style={{ fontSize: "9px", color: ambientGlowColor, fontWeight: "800" }}>{s.value}</span>
-                </div>
-              ))}
-            </div>
-            ) : null}
-
-            {/* Kaevrix watermark + tagline bottom left */}
-            <div style={{
-              position: "absolute", bottom: "30px", left: "30px",
-              opacity: 0.35, pointerEvents: "none",
-              fontFamily: "'Courier New', monospace", fontSize: "9px",
-              color: textColor, lineHeight: "1.6"
-            }}>
-              <div>SYS: ONLINE</div>
-              <div>ARENA: READY</div>
-              <div>v2.5 // KAEVRIX</div>
-            </div>
-
           </div>
 
         </div>
       )}
-
-      {/* STYLE 2: RETRO ARCADE GAME HOME PAGE LAYOUT */}
-      {/* STYLE 2: RETRO ARCADE GAME HOME PAGE LAYOUT */}
-      {portalStyle === "retro-game" && (
-        <div className="retro-crt-screen retro-flicker" style={{
-          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-          background: isDarkMode ? "#070913" : "#fff7ed",
-          border: `8px double ${currentThemeColor}`,
-          padding: "35px 50px",
-          boxShadow: isDarkMode 
-            ? `inset 0 0 100px rgba(0,0,0,0.95), 0 0 60px ${currentThemeColor}33`
-            : `inset 0 0 100px rgba(255,247,237,0.1), 0 0 30px rgba(255,106,0,0.15)`,
-          display: "flex", flexDirection: "column", justifyContent: "space-between",
-          zIndex: 9998,
-          fontFamily: "var(--font-gamer)",
-          color: textColor,
-          boxSizing: "border-box",
-          overflow: "hidden",
-          transition: "background 0.4s ease-in-out, color 0.4s ease-in-out"
-        }}>
-          
-          {/* Top Bar Game Header */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `3px double ${currentThemeColor}66`, paddingBottom: "15px", marginBottom: "15px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "15px" }}>
-              <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: "48px", height: "48px", objectFit: "contain", filter: `drop-shadow(0 0 8px ${currentThemeColor})` }} />
-              <div>
-                <div style={{ fontSize: "30px", fontWeight: "900", letterSpacing: "4px", color: textColor, textShadow: isDarkMode ? `0 0 8px ${currentThemeColor}bb` : "none" }}>Kaevrix</div>
-                <div style={{ fontSize: "11px", color: "#ff6a00", letterSpacing: "3px", fontWeight: "bold", textTransform: "uppercase" }}>Synchronized Watch-&-Quiz Duel</div>
-              </div>
-            </div>
-            
-            <div style={{ textAlign: "right", fontFamily: "var(--font-gamer)" }}>
-              <div style={{ fontSize: "12px", color: currentThemeColor, fontWeight: "900", letterSpacing: "1.5px" }}>SYS_STATUS: ONLINE</div>
-              <div style={{ fontSize: "10px", color: textMuted, letterSpacing: "1px" }}>INSERT COIN / FREE PLAY</div>
-            </div>
-          </div>
-
-          {/* Body columns */}
-          <div style={{ flex: 1, display: "flex", gap: "50px", alignItems: "center", flexDirection: window.innerWidth < 768 ? "column" : "row", overflow: "hidden", padding: "10px 0" }}>
-            
-            {/* Left projection pad (holographic character) */}
-            {signUpStep !== 4 && (
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", position: "relative", minHeight: "360px" }}>
-                
-                {/* Glowing projector pad */}
-                <div style={{ 
-                  width: "200px", height: "24px", 
-                  background: `radial-gradient(ellipse, ${currentThemeColor} 0%, transparent 75%)`, 
-                  borderRadius: "50%", filter: `drop-shadow(0 0 12px ${currentThemeColor})`, 
-                  position: "absolute", bottom: "30px", zIndex: 1 
-                }} />
-                
-                {/* Conical light cone projector */}
-                <div style={{ 
-                  width: "220px", height: "300px", 
-                  background: `linear-gradient(to top, ${currentThemeColor}2e 0%, transparent 80%)`, 
-                  clipPath: "polygon(15% 0%, 85% 0%, 100% 100%, 0% 100%)", 
-                  position: "absolute", bottom: "38px", zIndex: 2, pointerEvents: "none" 
-                }} />
-
-                {/* Projecting Avatar with breathing idle animation */}
-                <div className="retro-breathing-character" style={{ 
-                  position: "absolute", bottom: "50px", zIndex: 3, 
-                  width: "220px", height: "220px", 
-                  filter: `drop-shadow(0 0 25px ${currentThemeColor}dd)` 
-                }}>
-                  <img 
-                    src={avatar} 
-                    alt="Projection character" 
-                    className={isGlitching ? "glitch-active" : ""}
-                    style={{ width: "100%", height: "100%", objectFit: "contain", transform: "scale(1.08)" }} 
-                  />
-                </div>
-
-                {/* Floating dialog prompt bubble */}
-                <div style={{
-                  position: "absolute", top: "15px", 
-                  background: isDarkMode ? "rgba(0,0,0,0.85)" : "rgba(255,255,255,0.9)",
-                  border: `2px solid ${currentThemeColor}`, borderRadius: "10px",
-                  padding: "10px 16px", fontSize: "12px", fontFamily: "var(--font-gamer)",
-                  letterSpacing: "1.5px", color: textColor, zIndex: 4, 
-                  boxShadow: isDarkMode ? `0 0 20px ${currentThemeColor}44` : "0 4px 15px rgba(0,0,0,0.08)", 
-                  textAlign: "center",
-                  transition: "background 0.4s ease-in-out, color 0.4s ease-in-out"
-                }}>
-                  {signUpStep === 2 ? "DEFINING GOALS..." : signUpStep === 3 ? "READY TO ENROLL..." : (retroShowForm && authMode === "signup" ? "SELECTING ARCHETYPE..." : (recognizedClass ? `${activeClass.name.toUpperCase()} LOADED` : "AWAITING USER KEY..."))}
-                </div>
-
-                {/* Character Name Badge */}
-                <div style={{ position: "absolute", bottom: "-10px", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-                  <div style={{ fontSize: "16px", fontWeight: "900", color: currentThemeColor, letterSpacing: "2.5px", textTransform: "uppercase", textShadow: isDarkMode ? `0 0 8px ${currentThemeColor}66` : "none" }}>
-                    {activeClass.name}
-                  </div>
-                  <div style={{ fontSize: "10px", color: "#10b981", letterSpacing: "2px", fontWeight: "bold" }}>
-                    ● STATUS: SYSTEM_ONLINE
-                  </div>
-                </div>
-
-              </div>
-            )}
-
-            {/* Right arcade menu panel */}
-            <div style={{ flex: 1.1, display: "flex", flexDirection: "column", justifyContent: "center", height: "100%" }}>
-              
-              {signUpStep === 4 ? (
-                /* STEP 4 RETRO TERMINAL LOAD */
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontFamily: "'Courier New', monospace" }}>
-                  {terminalLogs.map((log, lIdx) => {
-                    if (!log || typeof log !== "string") return null;
-                    const isLast = lIdx === terminalLogs.length - 1;
-                    const isSuccess = log.includes("SUCCESS") || log.includes("SECURE") || log.includes("LOGGED") || log.includes("ACTIVE");
-                    return (
-                      <div 
-                        key={lIdx} 
-                        style={{ 
-                          fontSize: "12px", 
-                          color: isLast ? "#10b981" : (isSuccess ? "#34d399" : `${currentThemeColor}dd`), 
-                          fontWeight: isLast ? "800" : "500",
-                          borderRight: isLast ? "2px solid #10b981" : "none",
-                          animation: isLast ? "caretBlink 0.8s steps(2, start) infinite" : "none"
-                        }}
-                      >
-                        {log}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* STATE-BASED MENU FOR RETRO ARCADE */
-                <div style={{ display: "flex", flexDirection: "column", gap: "15px", height: "100%", justifyContent: "center" }}>
-                  
-                  {/* MAIN MENU SELECTOR */}
-                  {!retroShowForm && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "18px", justifyContent: "center" }}>
-                      
-                      <div className="retro-arcade-blink" style={{ fontSize: "12px", color: "#ff6a00", fontWeight: "900", fontFamily: "var(--font-gamer)", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "5px" }}>
-                        ● INSERT COIN OR SELECT START
-                      </div>
-
-                      <div style={{ fontSize: "11px", color: textMuted, fontWeight: "900", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "2px" }}>
-                        ▶ Main Campaign Selection
-                      </div>
-
-                      {[
-                        { id: "continue", label: "CONTINUE PREVIOUS LEVEL [ LOGIN ]", desc: "Access the arena via signed passkey", action: () => { sound.playClockTick(); setAuthMode("signin"); setRetroShowForm(true); } },
-                        { id: "newgame", label: "START NEW CAMPAIGN [ SIGN UP ]", desc: "Select battle class and register gamer tag", action: () => { sound.playClockTick(); setAuthMode("signup"); setSignUpStep(1); setRetroShowForm(true); } },
-                        { id: "toggle", label: `CALIBRATE GRAPHICS: ${isDarkMode ? "DARK MODE" : "LIGHT MODE"}`, desc: "Toggle interface light/dark filters", action: () => { sound.playClockTick(); setIsDarkMode(!isDarkMode); } },
-                        { 
-                          id: "music", 
-                          label: `AMBIENT SOUNDTRACK: [ ${isMusicMuted ? "MUTED" : sound.MUSIC_PROFILES[musicProfile].name.toUpperCase()} ]`, 
-                          desc: "Current active station. Click to cycle / mute", 
-                          action: cycleMusicProfile
-                        }
-                      ].map(item => (
-                        <button
-                          key={item.id}
-                          onClick={item.action}
-                          onMouseEnter={() => { sound.playClockTick(true); setHoveredButtonId(item.id); }}
-                          onMouseLeave={() => setHoveredButtonId(null)}
-                          style={{
-                            textAlign: "left", 
-                            background: hoveredButtonId === item.id 
-                              ? `${currentThemeColor}1a` 
-                              : (isDarkMode ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.6)"),
-                            border: `2px solid ${hoveredButtonId === item.id ? currentThemeColor : (isDarkMode ? `${currentThemeColor}22` : `${currentThemeColor}44`)}`,
-                            borderRadius: "12px",
-                            color: hoveredButtonId === item.id ? (isDarkMode ? "#fff" : currentThemeColor) : textColor,
-                            fontFamily: "var(--font-gamer)", fontSize: "18px", fontWeight: "900",
-                            letterSpacing: "2.5px", cursor: "pointer", display: "flex", flexDirection: "column",
-                            gap: "6px", padding: "18px 24px", transition: "all 0.2s ease-out",
-                            boxShadow: hoveredButtonId === item.id ? `0 0 20px ${currentThemeColor}33` : "none",
-                            transform: hoveredButtonId === item.id ? "scale(1.02)" : "scale(1)"
-                          }}
-                        >
-                          <span style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            {hoveredButtonId === item.id ? "▶" : "  "} {item.label}
-                          </span>
-                          <span style={{ fontSize: "11px", color: textMuted, fontWeight: "normal", paddingLeft: "18px", letterSpacing: "1px" }}>
-                            {item.desc}
-                          </span>
-                        </button>
-                      ))}
-
-                    </div>
-                  )}
-
-                  {/* SIGN IN INPUT VIEW */}
-                  {retroShowForm && authMode === "signin" && (
-                    <form onSubmit={handleLoginSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px", justifyContent: "center" }}>
-                      
-                      <div style={{ fontSize: "11px", color: textMuted, fontWeight: "900", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "5px" }}>
-                        ▶ Credentials Validation
-                      </div>
-
-                      {loginError && (
-                        <div style={{ color: "#ef4444", fontSize: "12px", fontFamily: "'Courier New', monospace", fontWeight: "bold" }}>
-                          ERROR: {loginError.toUpperCase()}
-                        </div>
-                      )}
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <span style={{ fontSize: "11px", color: currentThemeColor, fontFamily: "var(--font-gamer)", fontWeight: "bold", letterSpacing: "1.5px" }}>GAMER_TAG:</span>
-                        <input
-                          type="text"
-                          value={loginUsername}
-                          onChange={(e) => setLoginUsername(e.target.value)}
-                          placeholder="tag..."
-                          required
-                          style={{ 
-                            background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.8)", 
-                            border: `2px solid ${currentThemeColor}44`, 
-                            borderRadius: "8px", 
-                            color: textColor, 
-                            padding: "12px 18px", 
-                            outline: "none", 
-                            fontSize: "16px", 
-                            fontFamily: "var(--font-gamer)", 
-                            fontWeight: "bold", 
-                            letterSpacing: "1.5px",
-                            transition: "background 0.4s, color 0.4s"
-                          }}
-                          onFocus={(e) => e.currentTarget.style.borderColor = currentThemeColor}
-                          onBlur={(e) => e.currentTarget.style.borderColor = `${currentThemeColor}44`}
-                        />
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <span style={{ fontSize: "11px", color: currentThemeColor, fontFamily: "var(--font-gamer)", fontWeight: "bold", letterSpacing: "1.5px" }}>PASSKEY_HASH:</span>
-                        <input
-                          type="password"
-                          value={loginPassword}
-                          onChange={(e) => setLoginPassword(e.target.value)}
-                          placeholder="••••••••"
-                          required
-                          style={{ 
-                            background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.8)", 
-                            border: `2px solid ${currentThemeColor}44`, 
-                            borderRadius: "8px", 
-                            color: textColor, 
-                            padding: "12px 18px", 
-                            outline: "none", 
-                            fontSize: "16px", 
-                            fontFamily: "var(--font-gamer)", 
-                            fontWeight: "bold", 
-                            letterSpacing: "1.5px",
-                            transition: "background 0.4s, color 0.4s"
-                          }}
-                          onFocus={(e) => e.currentTarget.style.borderColor = currentThemeColor}
-                          onBlur={(e) => e.currentTarget.style.borderColor = `${currentThemeColor}44`}
-                        />
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "15px", marginTop: "15px" }}>
-                        <button
-                          type="submit"
-                          disabled={isLoggingIn}
-                          style={{
-                            background: `linear-gradient(90deg, ${currentThemeColor} 0%, #ff8c00 100%)`, border: `2px solid ${textColor}`, borderRadius: "10px",
-                            color: "#fff", fontFamily: "var(--font-gamer)", fontSize: "15px", fontWeight: "900",
-                            padding: "16px 20px", cursor: isLoggingIn ? "not-allowed" : "pointer", letterSpacing: "2px",
-                            boxShadow: `0 0 25px ${currentThemeColor}44`, textTransform: "uppercase"
-                          }}
-                        >
-                          {isLoggingIn ? "[ LINKING NODE... ]" : "[ SIGN IN & ENTER ARENA ]"}
-                        </button>
-                        
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "5px" }}>
-                          <button
-                            type="button"
-                            onClick={() => { sound.playClockTick(); setAuthMode("signup"); setSignUpStep(1); setLoginUsername(""); setLoginPassword(""); setLoginError(""); }}
-                            style={{ background: "transparent", border: "none", color: currentThemeColor, fontSize: "12px", fontWeight: "bold", cursor: "pointer", fontFamily: "var(--font-gamer)", letterSpacing: "1px" }}
-                          >
-                            [ NEED AN ACCOUNT? SIGN UP ]
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => { sound.playClockTick(); setLoginUsername(""); setLoginPassword(""); setLoginError(""); setRetroShowForm(false); }}
-                            style={{ background: "transparent", border: "none", color: textMuted, fontSize: "12px", fontWeight: "bold", cursor: "pointer", fontFamily: "var(--font-gamer)", letterSpacing: "1px" }}
-                          >
-                            [ RETURN TO MENU ]
-                          </button>
-                        </div>
-                      </div>
-
-                    </form>
-                  )}
-
-                  {/* SIGN UP STEP 1 - CHARACTER SELECT */}
-                  {retroShowForm && authMode === "signup" && signUpStep === 1 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "12px", justifyContent: "center" }}>
-
-                      <div style={{ fontSize: "11px", color: textMuted, fontWeight: "900", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "2px" }}>
-                        ▶ SELECT CLASS ARCHETYPE · {selectedClassIdx + 1} / {enhancedClasses.length}
-                      </div>
-
-                      {/* Retro Carousel Row */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        {/* Left Arrow */}
-                        <button
-                          onClick={() => navigateCarousel('left')}
-                          style={{
-                            width: "48px", height: "56px", flexShrink: 0, borderRadius: "6px",
-                            background: `${currentThemeColor}18`,
-                            border: `2px solid ${currentThemeColor}88`,
-                            color: currentThemeColor, fontSize: "22px", fontWeight: "900",
-                            cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-                            fontFamily: "var(--font-gamer)",
-                            transition: "all 0.15s",
-                            boxShadow: `0 0 10px ${currentThemeColor}33`
-                          }}
-                          onMouseEnter={e => { e.currentTarget.style.background = currentThemeColor; e.currentTarget.style.color = "#000"; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = `${currentThemeColor}18`; e.currentTarget.style.color = currentThemeColor; }}
-                        >◄</button>
-
-                        {/* Center Character */}
-                        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center" }}>
-                          <div style={{
-                            width: "100px", height: "100px", borderRadius: "8px",
-                            border: `3px solid ${currentThemeColor}`,
-                            background: isDarkMode ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.6)",
-                            display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-                            boxShadow: `0 0 25px ${currentThemeColor}66, inset 0 0 15px ${currentThemeColor}11`,
-                            animation: carouselDir ? `carouselSlide${carouselDir === 'right' ? 'Out' : 'In'} 0.18s ease` : "retroCharPulse 2s ease-in-out infinite",
-                            transition: "border-color 0.2s, box-shadow 0.2s",
-                          }}>
-                            <img
-                              src={getBlobatarUrl(activeClass.avatarSeed || activeClass.id)}
-                              alt={activeClass.name}
-                              style={{ width: "85%", height: "85%", objectFit: "contain" }}
-                            />
-                          </div>
-                          <div style={{
-                            fontFamily: "var(--font-gamer)", fontSize: "14px", fontWeight: "900",
-                            color: currentThemeColor, letterSpacing: "2px", marginTop: "8px",
-                            textShadow: `0 0 8px ${currentThemeColor}88`,
-                            transition: "color 0.2s"
-                          }}>
-                            {activeClass.name.toUpperCase()}
-                          </div>
-                          <div style={{ fontSize: "10px", color: textMuted, textAlign: "center", maxWidth: "180px", lineHeight: "1.4", marginTop: "4px", fontFamily: "var(--font-gamer)" }}>
-                            {activeClass.description}
-                          </div>
-                        </div>
-
-                        {/* Right Arrow */}
-                        <button
-                          onClick={() => navigateCarousel('right')}
-                          style={{
-                            width: "48px", height: "56px", flexShrink: 0, borderRadius: "6px",
-                            background: `${currentThemeColor}18`,
-                            border: `2px solid ${currentThemeColor}88`,
-                            color: currentThemeColor, fontSize: "22px", fontWeight: "900",
-                            cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-                            fontFamily: "var(--font-gamer)",
-                            transition: "all 0.15s",
-                            boxShadow: `0 0 10px ${currentThemeColor}33`
-                          }}
-                          onMouseEnter={e => { e.currentTarget.style.background = currentThemeColor; e.currentTarget.style.color = "#000"; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = `${currentThemeColor}18`; e.currentTarget.style.color = currentThemeColor; }}
-                        >►</button>
-                      </div>
-
-                      {/* Dot Indicators */}
-                      <div style={{ display: "flex", justifyContent: "center", gap: "5px" }}>
-                        {enhancedClasses.map((c, i) => (
-                          <button
-                            key={c.id}
-                            onClick={() => { sound.playClockTick(); setSelectedClassId(c.id); }}
-                            style={{
-                              width: i === selectedClassIdx ? "18px" : "6px", height: "6px",
-                              borderRadius: "3px", border: "none", padding: 0, cursor: "pointer",
-                              background: i === selectedClassIdx ? currentThemeColor : `${currentThemeColor}44`,
-                              transition: "all 0.25s ease",
-                            }}
-                          />
-                        ))}
-                      </div>
-
-                      {/* Stats Bars */}
-                      <div style={{
-                        background: isDarkMode ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.6)",
-                        border: `2px solid ${currentThemeColor}44`,
-                        borderRadius: "8px", padding: "12px 14px",
-                        transition: "border-color 0.2s"
-                      }}>
-                        {[
-                          { label: "FOCUS", value: classStats.focus },
-                          { label: "SPEED", value: classStats.speed },
-                          { label: "CHAOS", value: classStats.chaos },
-                          { label: "DEFENSE", value: classStats.defense },
-                        ].map(s => (
-                          <div key={s.label} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "5px" }}>
-                            <span style={{ fontSize: "9px", color: currentThemeColor, fontWeight: "900", letterSpacing: "1px", minWidth: "48px", fontFamily: "var(--font-gamer)" }}>{s.label}</span>
-                            <div style={{ flex: 1, height: "4px", background: isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)", borderRadius: "2px", overflow: "hidden" }}>
-                              <div style={{
-                                width: `${s.value}%`, height: "100%",
-                                background: `linear-gradient(90deg, ${currentThemeColor} 0%, #ff8c00 100%)`,
-                                transition: "width 0.4s ease"
-                              }} />
-                            </div>
-                            <span style={{ fontSize: "9px", color: currentThemeColor, fontWeight: "900", minWidth: "24px", textAlign: "right", fontFamily: "var(--font-gamer)" }}>{s.value}</span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "2px" }}>
-                        <button
-                          onClick={() => { sound.playClockTick(); setSignUpStep(2); }}
-                          style={{
-                            background: `linear-gradient(90deg, ${currentThemeColor} 0%, #ff8c00 100%)`, border: `2px solid ${textColor}`,
-                            borderRadius: "10px", color: "#fff", fontFamily: "var(--font-gamer)",
-                            fontSize: "13px", fontWeight: "900", padding: "14px 20px", cursor: "pointer", letterSpacing: "2px"
-                          }}
-                        >
-                          [ CONFIRM: {activeClass.name.split("The ")[1] || activeClass.name} ]
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { sound.playClockTick(); setSignUpStep(3); }}
-                          style={{
-                            background: "transparent", border: `2px dashed ${currentThemeColor}aa`,
-                            borderRadius: "10px", color: textColor, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", padding: "10px 20px", cursor: "pointer", letterSpacing: "1.5px"
-                          }}
-                        >
-                          [ SKIP PATHFINDER & CREATE ACCOUNT ]
-                        </button>
-                      </div>
-
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "2px" }}>
-                        <button
-                          onClick={() => { sound.playClockTick(); setAuthMode("signin"); setRetroShowForm(true); }}
-                          style={{
-                            background: "transparent", border: "none", color: currentThemeColor, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", cursor: "pointer", letterSpacing: "1px"
-                          }}
-                        >
-                          [ HAVE AN ACCOUNT? SIGN IN ]
-                        </button>
-                        
-                        <button
-                          onClick={() => { sound.playClockTick(); setRetroShowForm(false); }}
-                          style={{
-                            background: "transparent", border: "none", color: textMuted, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", cursor: "pointer", letterSpacing: "1px"
-                          }}
-                        >
-                          [ RETURN TO MENU ]
-                        </button>
-                      </div>
-
-                    </div>
-                  )}
-
-
-                  {/* SIGN UP STEP 2 - PATHFINDER QUESTIONNAIRE */}
-                  {retroShowForm && authMode === "signup" && signUpStep === 2 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "14px", justifyContent: "center" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontSize: "11px", color: textMuted, fontWeight: "900", letterSpacing: "3px", textTransform: "uppercase" }}>
-                          ▶ PATHFINDER QUESTIONNAIRE [{onboardingQ + 1}/5]
-                        </span>
-                        <span style={{ fontSize: "11px", color: currentThemeColor, fontWeight: "900" }}>
-                          {Math.round(((onboardingQ) / 5) * 100)}% COMPLETE
-                        </span>
-                      </div>
-
-                      <div style={{
-                        background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.6)",
-                        border: `2px solid ${currentThemeColor}44`,
-                        borderRadius: "10px", padding: "20px",
-                        display: "flex", flexDirection: "column", gap: "12px"
-                      }}>
-                        <h2 style={{ fontSize: "18px", fontWeight: "900", color: textColor, minHeight: "48px", letterSpacing: "1px", margin: 0, lineHeight: "1.3" }}>
-                          {typedQuestion}
-                          {isTypingQuestion && (
-                            <span className="retro-arcade-blink" style={{ display: "inline-block", width: "2px", height: "18px", background: currentThemeColor, marginLeft: "2px" }} />
-                          )}
-                        </h2>
-                        <div style={{ fontSize: "11px", color: textMuted, letterSpacing: "1px" }}>
-                          HINT: {PATHFINDER_QUESTIONS[onboardingQ]?.hint.toUpperCase()}
-                        </div>
-
-                        <textarea
-                          value={onboardingInputVal}
-                          onChange={e => setOnboardingInputVal(e.target.value)}
-                          onKeyDown={handleQuestionKeyDown}
-                          placeholder={PATHFINDER_QUESTIONS[onboardingQ]?.placeholder.toUpperCase()}
-                          rows={3}
-                          style={{
-                            background: isDarkMode ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.9)",
-                            border: `2px solid ${currentThemeColor}44`,
-                            borderRadius: "8px",
-                            color: textColor, padding: "12px 16px", outline: "none", resize: "none",
-                            fontSize: "15px", fontFamily: "var(--font-gamer)", fontWeight: "bold",
-                            letterSpacing: "1px", boxSizing: "border-box"
-                          }}
-                          onFocus={e => e.currentTarget.style.borderColor = currentThemeColor}
-                          onBlur={e => e.currentTarget.style.borderColor = `${currentThemeColor}44`}
-                        />
-                      </div>
-
-                      <div style={{ display: "flex", gap: "12px" }}>
-                        <button
-                          type="button"
-                          onClick={handleQuestionBack}
-                          style={{
-                            flex: 0.35, border: `2px solid ${cardBorder}`, background: "transparent",
-                            borderRadius: "8px", color: textMuted, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", padding: "14px", cursor: "pointer"
-                          }}
-                        >
-                          BACK
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleQuestionNext}
-                          disabled={!onboardingInputVal.trim()}
-                          style={{
-                            flex: 1, background: onboardingInputVal.trim() ? `linear-gradient(90deg, ${currentThemeColor} 0%, #ff8c00 100%)` : "transparent",
-                            border: `2px solid ${onboardingInputVal.trim() ? textColor : `${currentThemeColor}44`}`,
-                            borderRadius: "8px", color: onboardingInputVal.trim() ? "#fff" : textMuted,
-                            fontFamily: "var(--font-gamer)", fontSize: "13px", fontWeight: "900",
-                            padding: "14px 20px", cursor: onboardingInputVal.trim() ? "pointer" : "not-allowed",
-                            letterSpacing: "1.5px"
-                          }}
-                        >
-                          {onboardingQ === 4 ? "[ LOCK IN GOALS ]" : "[ CONTINUE ]"}
-                        </button>
-                      </div>
-
-                      <div style={{ textAlign: "center", marginTop: "12px" }}>
-                        <button
-                          type="button"
-                          onClick={() => { sound.playClockTick(); setSignUpStep(3); }}
-                          style={{
-                            background: "transparent", border: "none", color: textMuted,
-                            fontFamily: "var(--font-gamer)", fontSize: "11px", fontWeight: "bold",
-                            cursor: "pointer", letterSpacing: "1px", textDecoration: "underline", padding: 0
-                          }}
-                        >
-                          [ SKIP DIRECTLY TO ACCOUNT CREATION ]
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-
-                  {/* SIGN UP STEP 3 - DEFINE IDENTIFIER */}
-                  {retroShowForm && authMode === "signup" && signUpStep === 3 && (
-                    <form onSubmit={handleRegisterSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px", justifyContent: "center" }}>
-                      
-                      <div style={{ fontSize: "11px", color: textMuted, fontWeight: "900", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "5px" }}>
-                        ▶ Credentials Initialization
-                      </div>
-
-                      {signUpError && (
-                        <div style={{ color: "#ef4444", fontSize: "12px", fontFamily: "'Courier New', monospace", fontWeight: "bold" }}>
-                          ERROR: {signUpError.toUpperCase()}
-                        </div>
-                      )}
-
-                      <div style={{ 
-                        display: "flex", gap: "12px", alignItems: "center", 
-                        background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.6)", 
-                        padding: "12px 18px", borderRadius: "8px", border: `2px solid ${cardBorder}`,
-                        transition: "background 0.4s"
-                      }}>
-                        <button 
-                          type="button" 
-                          onClick={handleShuffleAvatar}
-                          style={{ border: "none", background: "transparent", color: currentThemeColor, fontFamily: "var(--font-gamer)", fontSize: "12px", fontWeight: "900", cursor: "pointer", letterSpacing: "1px" }}
-                        >
-                          🎲 RE-ROLL AVATAR MATRIX
-                        </button>
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <span style={{ fontSize: "11px", color: currentThemeColor, fontFamily: "var(--font-gamer)", fontWeight: "bold", letterSpacing: "1.5px" }}>ALIAS:</span>
-                        <input
-                          type="text"
-                          value={signUpUsername}
-                          onChange={(e) => setSignUpUsername(e.target.value)}
-                          placeholder="alias..."
-                          required
-                          maxLength={15}
-                          style={{ 
-                            background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.8)", 
-                            border: `2px solid ${currentThemeColor}44`, 
-                            borderRadius: "8px", 
-                            color: textColor, 
-                            padding: "12px 18px", 
-                            outline: "none", 
-                            fontSize: "16px", 
-                            fontFamily: "var(--font-gamer)", 
-                            fontWeight: "bold", 
-                            letterSpacing: "1.5px",
-                            transition: "background 0.4s, color 0.4s"
-                          }}
-                          onFocus={(e) => e.currentTarget.style.borderColor = currentThemeColor}
-                          onBlur={(e) => e.currentTarget.style.borderColor = `${currentThemeColor}44`}
-                        />
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <span style={{ fontSize: "11px", color: currentThemeColor, fontFamily: "var(--font-gamer)", fontWeight: "bold", letterSpacing: "1.5px" }}>PASSWORD:</span>
-                        <input
-                          type="password"
-                          value={signUpPassword}
-                          onChange={(e) => setSignUpPassword(e.target.value)}
-                          placeholder="••••••••"
-                          required
-                          minLength={4}
-                          style={{ 
-                            background: isDarkMode ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.8)", 
-                            border: `2px solid ${currentThemeColor}44`, 
-                            borderRadius: "8px", 
-                            color: textColor, 
-                            padding: "12px 18px", 
-                            outline: "none", 
-                            fontSize: "16px", 
-                            fontFamily: "var(--font-gamer)", 
-                            fontWeight: "bold", 
-                            letterSpacing: "1.5px",
-                            transition: "background 0.4s, color 0.4s"
-                          }}
-                          onFocus={(e) => e.currentTarget.style.borderColor = currentThemeColor}
-                          onBlur={(e) => e.currentTarget.style.borderColor = `${currentThemeColor}44`}
-                        />
-                      </div>
-
-                      <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
-                        <button
-                          type="button"
-                          onClick={() => { sound.playClockTick(); setSignUpStep(2); }}
-                          style={{
-                            flex: 0.4, border: `2px solid ${cardBorder}`, background: "transparent",
-                            borderRadius: "10px", color: textMuted, fontFamily: "var(--font-gamer)",
-                            fontSize: "13px", fontWeight: "900", padding: "16px 14px", cursor: "pointer"
-                          }}
-                        >
-                          BACK
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={isRegistering}
-                          style={{
-                            flex: 1, background: `linear-gradient(90deg, ${currentThemeColor} 0%, #ff8c00 100%)`, border: `2px solid ${textColor}`,
-                            borderRadius: "10px", color: "#fff", fontFamily: "var(--font-gamer)",
-                            fontSize: "14px", fontWeight: "900", padding: "16px 20px", cursor: isRegistering ? "not-allowed" : "pointer", letterSpacing: "1.5px"
-                          }}
-                        >
-                          {isRegistering ? "[ SYNC LOAD... ]" : "[ SIGN UP & REGISTER ]"}
-                        </button>
-                      </div>
-
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "5px" }}>
-                        <button
-                          onClick={() => { sound.playClockTick(); setAuthMode("signin"); setRetroShowForm(true); }}
-                          style={{
-                            background: "transparent", border: "none", color: currentThemeColor, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", cursor: "pointer", letterSpacing: "1px"
-                          }}
-                        >
-                          [ HAVE AN ACCOUNT? SIGN IN ]
-                        </button>
-                        
-                        <button
-                          onClick={() => { sound.playClockTick(); setRetroShowForm(false); }}
-                          style={{
-                            background: "transparent", border: "none", color: textMuted, fontFamily: "var(--font-gamer)",
-                            fontSize: "12px", fontWeight: "900", cursor: "pointer", letterSpacing: "1px"
-                          }}
-                        >
-                          [ RETURN TO MENU ]
-                        </button>
-                      </div>
-
-                    </form>
-                  )}
-
-                  {/* Scrolling Tips Ticker at bottom of panel */}
-                  <div style={{ marginTop: "auto", paddingTop: "10px", borderTop: `2px double ${currentThemeColor}44` }}>
-                    <div className="retro-ticker-container" style={{
-                      background: isDarkMode ? "rgba(0, 0, 0, 0.45)" : "rgba(255, 255, 255, 0.7)",
-                      border: `1px solid ${isDarkMode ? "rgba(255, 106, 0, 0.15)" : "rgba(255, 106, 0, 0.3)"}`,
-                      transition: "background 0.4s"
-                    }}>
-                      <div className="retro-ticker-text" style={{
-                        color: isDarkMode ? "#ff8c00" : "#d97706",
-                        transition: "color 0.4s"
-                      }}>
-                        {RETRO_TIPS[retroTipIdx]}
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              )}
-
-            </div>
-
-          </div>
-        </div>
-      )}
-
-
-
 
       <style>{`
         .class-carousel::-webkit-scrollbar {
           display: none;
+        }
+        @keyframes avatarHeadShake {
+          0%, 100% { transform: translateX(0); }
+          20% { transform: translateX(-8px) rotate(-2deg); }
+          40% { transform: translateX(8px) rotate(2deg); }
+          60% { transform: translateX(-5px) rotate(-1deg); }
+          80% { transform: translateX(5px) rotate(1deg); }
+        }
+        @keyframes logoFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-3px); }
+        }
+        @keyframes squadBreathe {
+          0%, 100% { transform: scale(0.96); }
+          50% { transform: scale(1.06); }
         }
       `}</style>
     </div>

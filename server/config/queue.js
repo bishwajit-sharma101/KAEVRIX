@@ -10,7 +10,8 @@ import {
   generateStudyNotesAndQuiz, 
   generateQuizForVideo, 
   generateBossQuestions,
-  generateLevelPracticeSheet
+  generateLevelPracticeSheet,
+  generateSubtopicQuestions
 } from "../geminiService.js";
 
 const connection = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379", {
@@ -102,6 +103,9 @@ export const aiWorker = new Worker("ai-jobs", async (job) => {
         data.difficulty
       );
       break;
+    case "generate-subtopic-questions":
+      result = await generateSubtopicQuestions(userId, data.topic, data.level, data.milestone, data.subtopic);
+      break;
     default:
       throw new Error(`Unknown job type: ${type}`);
   }
@@ -115,7 +119,8 @@ export const aiWorker = new Worker("ai-jobs", async (job) => {
   return result;
 }, {
   connection,
-  concurrency: 4 // Run up to 4 parallel workers in this process
+  concurrency: 4, // Run up to 4 parallel workers in this process
+  lockDuration: 180000 // 3 minutes lock for slow Gemini completions
 });
 
 aiWorker.on("completed", (job) => {

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 
-export default function DailyLogin({ day, xp, level, wins, losses, onClose }) {
+export default function DailyLogin({ username, day, xp, level, wins, losses, onClose }) {
   const [mounted, setMounted] = useState(false);
   const [showStats, setShowStats] = useState(false);
 
@@ -94,6 +94,47 @@ export default function DailyLogin({ day, xp, level, wins, losses, onClose }) {
       console.error("Failed to play epic welcome sound:", e);
     }
   };
+
+  const roadmapSnapshot = useMemo(() => {
+    if (typeof window === "undefined" || !username) return null;
+    try {
+      const saved = localStorage.getItem(`kaevrix_roadmap_progress_${username}`);
+      if (!saved) return null;
+      const roadmap = JSON.parse(saved);
+      const levelKeys = Object.keys(roadmap)
+        .filter((k) => /^level\d+$/.test(k))
+        .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+
+      let total = 0;
+      let completed = 0;
+      let nextTitle = null;
+
+      for (const key of levelKeys) {
+        const milestones = roadmap[key]?.milestones || [];
+        for (const m of milestones) {
+          total += 1;
+          if (m.status === "completed") {
+            completed += 1;
+          } else if (!nextTitle) {
+            nextTitle = m.title || null;
+          }
+        }
+      }
+
+      if (total === 0) return null;
+      return {
+        total,
+        completed,
+        percent: Math.round((completed / total) * 100),
+        nextTitle: nextTitle || "All milestones completed",
+      };
+    } catch {
+      return null;
+    }
+  }, [username]);
+
+  const totalMatches = (wins || 0) + (losses || 0);
+  const winRate = totalMatches > 0 ? Math.round(((wins || 0) / totalMatches) * 100) : null;
 
   const getDayTitle = (d) => {
     if (d === 1) return "JOURNEY INITIATED";
@@ -343,10 +384,6 @@ export default function DailyLogin({ day, xp, level, wins, losses, onClose }) {
           <div className={`er-stats-box ${showStats ? "visible" : ""}`}>
             <div className="er-stats-header">STAT DETAILS</div>
             <div className="er-stat-row">
-              <span className="er-stat-label">OPERATOR ALIAS</span>
-              <span className="er-stat-val">{xp !== undefined ? "ACTIVE" : "CONNECTED"}</span>
-            </div>
-            <div className="er-stat-row">
               <span className="er-stat-label">COGNITIVE LEVEL</span>
               <span className="er-stat-val gold">LVL {level}</span>
             </div>
@@ -356,7 +393,42 @@ export default function DailyLogin({ day, xp, level, wins, losses, onClose }) {
             </div>
             <div className="er-stat-row">
               <span className="er-stat-label">ARENA RECORD</span>
-              <span className="er-stat-val">{wins} W / {losses} L</span>
+              <span className="er-stat-val">
+                {wins} W / {losses} L{winRate !== null ? ` (${winRate}%)` : ""}
+              </span>
+            </div>
+            <div className="er-stat-row" style={{ flexDirection: "column", alignItems: "stretch", gap: "8px", marginTop: "6px", paddingTop: "10px", borderTop: "1px solid rgba(212, 175, 55, 0.14)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className="er-stat-label">PATH PROGRESS</span>
+                <span className="er-stat-val gold">
+                  {roadmapSnapshot ? `${roadmapSnapshot.percent}% (${roadmapSnapshot.completed}/${roadmapSnapshot.total})` : "0%"}
+                </span>
+              </div>
+              <div style={{ width: "100%", height: "3px", background: "rgba(255,255,255,0.08)", borderRadius: "2px", overflow: "hidden" }}>
+                <div style={{
+                  width: `${roadmapSnapshot ? roadmapSnapshot.percent : 0}%`,
+                  height: "100%",
+                  background: "linear-gradient(90deg, rgba(212,175,55,0.6), #eab308)",
+                  transition: "width 0.8s ease"
+                }} />
+              </div>
+            </div>
+            <div className="er-stat-row" style={{ gap: "16px", marginTop: "2px" }}>
+              <span className="er-stat-label" style={{ flexShrink: 0 }}>TODAY&apos;S FOCUS</span>
+              <span
+                className="er-stat-val"
+                title={roadmapSnapshot ? roadmapSnapshot.nextTitle : "Start a PathFinder roadmap"}
+                style={{
+                  textAlign: "right",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  maxWidth: "210px",
+                  color: "rgba(254, 243, 199, 0.92)",
+                }}
+              >
+                {roadmapSnapshot ? roadmapSnapshot.nextTitle : "Create a roadmap"}
+              </span>
             </div>
           </div>
 

@@ -4,6 +4,7 @@ import CommunityTab from "../Community/CommunityTab";
 import { avatarService } from "../../utils/avatar";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { storageService } from "../../services/storageService";
+import { getBackendUrl } from "../../services/apiClient";
 
 import { 
   TIER_COLORS, 
@@ -53,9 +54,7 @@ export default function ProfilePanel({
   const fetchProfile = async () => {
     try {
       setLoading(true);
-      const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-        ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-        : "";
+      const BACKEND_URL = getBackendUrl();
       const res = await fetch(`${BACKEND_URL}/api/profile/${username}`);
       if (res.ok) {
         const data = await res.json();
@@ -1265,9 +1264,7 @@ export default function ProfilePanel({
     setCosmeticIndex(nextIndex);
     
     try {
-      const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-        ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-        : "";
+      const BACKEND_URL = getBackendUrl();
       const res = await fetch(`${BACKEND_URL}/api/profile/cosmetics`, {
         method: "POST",
         headers: { 
@@ -1296,9 +1293,7 @@ export default function ProfilePanel({
     } : prev);
     
     try {
-      const BACKEND_URL = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname)
-        ? `http://${window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname}:5000`
-        : "";
+      const BACKEND_URL = getBackendUrl();
       const res = await fetch(`${BACKEND_URL}/api/profile/cosmetics`, {
         method: "POST",
         headers: { 

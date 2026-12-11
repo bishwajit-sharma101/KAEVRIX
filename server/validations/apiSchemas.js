@@ -28,7 +28,7 @@ export const loginSchema = z.object({
 
 export const soloXpSchema = z.object({
   body: z.object({
-    xpEarned: z.number().int().min(0).max(100000),
+    xpEarned: z.number().int().min(0).max(500),
     videoTitle: z.string().max(500).optional(),
     isRoadmapNode: z.boolean().optional(),
     roadmapTopic: z.string().max(200).optional(),

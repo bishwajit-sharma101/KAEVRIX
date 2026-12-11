@@ -17,7 +17,8 @@ const practiceSheetSchema = new mongoose.Schema({
           guidance: { type: String, required: true },
           answer: { type: String, required: false },
           codeTemplate: { type: String, required: false },
-          variants: [String]
+          variants: [String],
+          subtopicTitle: { type: String }
         }
       ]
     }

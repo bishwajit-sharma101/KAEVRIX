@@ -80,6 +80,7 @@ export async function checkKillSwitch() {
     return cost >= MONTHLY_AI_BUDGET_USD;
   } catch (err) {
     console.error("Error checking kill switch:", err);
-    return false;
+    // Fail closed in production so infrastructure errors cannot bypass the AI budget ceiling
+    return process.env.NODE_ENV === "production";
   }
 }

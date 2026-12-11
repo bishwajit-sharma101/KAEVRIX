@@ -2568,3 +2568,156 @@ Respond ONLY in this exact JSON format:
   const raw = await callAIPipeline(prompt, "application/json", userId, "/pathfinder/deepdive-chat");
   return repairAndParseJSON(raw, "/pathfinder/deepdive-chat");
 }
+
+export async function generateSubtopicQuestions(userId, topic, level, milestone, subtopic) {
+  let searchContext = "";
+  try {
+    console.log(`\n[generateSubtopicQuestions] 🌐 Starting 3 targeted live web searches for: "${subtopic}"...`);
+    const { WebVector } = await import("webvector");
+    const wvInstance = new WebVector({ store: { mode: 'session' } });
+    
+    const queries = [
+      `"${subtopic}" commonly asked interview questions ${milestone.title}`,
+      `"${subtopic}" tricky code output coding interview ${milestone.title}`,
+      `"${subtopic}" common mistakes edge cases interview ${milestone.title}`
+    ];
+    
+    let combinedMarkdown = "";
+    for (const q of queries) {
+      const wvRes = await wvInstance.research(q, {
+        sessionId: `subtopic-gen-${userId}`,
+        topK: 1,
+        maxOutputTokens: 600
+      });
+      combinedMarkdown += wvRes.markdown + "\n\n";
+    }
+    
+    searchContext = combinedMarkdown;
+    console.log(`[generateSubtopicQuestions] ✅ Web searches successful! Injected context length: ${searchContext.length} chars\n`);
+  } catch(e) {
+    console.error(`\n[generateSubtopicQuestions] ❌ Web search FAILED or skipped for "${subtopic}":`, e.message, "\n");
+  }
+
+  const prompt = `You are an elite Senior Technical Interviewer in 2026 hiring for a Top-Tier role.
+Context for generation:
+- Domain Context: "${topic}"
+- Module Context: "${milestone.title}"
+- MAIN FOCUS (Target Subtopic): "${subtopic}"
+
+CRITICAL INSTRUCTION: Your SOLE objective is to generate interview questions specifically about the MAIN FOCUS ("${subtopic}"). The Domain and Module contexts are provided purely for disambiguation, so you know exactly what environment the subtopic belongs to (e.g., distinguishing a Vanilla JS "const" from a React "const"). Do not generate general questions about "${topic}"; generate highly specific questions about "${subtopic}" grounded in the provided context.
+
+Your task is to generate highly relevant, modern interview questions specifically about "${subtopic}".
+
+Determine the optimal number of questions based on:
+- complexity of the subtopic
+- real-world interview frequency
+- practical importance
+- difficulty of the concept
+
+Use these question categories as a toolbox:
+1. Core concept
+2. Tricky code/output
+3. Debugging
+4. Edge case
+5. Application / trade-off / interview scenario
+
+Do NOT generate exactly one question from every category.
+- If the topic is coding-heavy, prioritize multiple code/output and debugging questions.
+- If the topic is conceptual, prioritize core concept and application questions.
+- If the topic is minor or straightforward, generate fewer questions.
+- If the topic is highly important for interviews, generate more questions.
+
+Question quality rules:
+- Prioritize commonly tested interview knowledge over obscure language-specification trivia.
+- Prioritize interview readiness over exhaustive coverage.
+- Every question should test a meaningfully different concept, behavior, misconception, or scenario.
+- Avoid redundant questions that test the same underlying behavior with superficial code changes.
+- Prefer realistic interview scenarios over contrived examples.
+- Do not force an edge-case or trade-off question when one would not be useful.
+- Do not introduce framework-specific questions unless the subtopic genuinely requires it.
+- Keep questions appropriate to the stated difficulty.
+- Ensure every question and answer is technically accurate for modern JavaScript.
+- Distinguish between classic scripts and ES modules when relevant.
+- Never invent or assume JavaScript behavior.
+- If a question is technically ambiguous, unusually niche, or has a questionable premise, replace it with a clearer, higher-value question.
+- Prefer practical reasoning and code interpretation over trivia.
+
+Formatting Rules:
+- You MUST wrap ALL code snippets inside your \`question\` and \`answer\` strings with Markdown triple backticks (e.g. \`\`\`javascript ... \`\`\`). 
+- NEVER output raw code as plain text. Our frontend syntax highlighter completely depends on these backticks to render properly.
+
+Before returning the questions, internally verify:
+1. Is every question technically correct?
+2. Is the answer technically correct?
+3. Is the question relevant to the subtopic?
+4. Does it test something meaningfully different from the other questions?
+5. Is it useful for a real interview?
+6. Is the difficulty appropriate?
+
+The goal is high-value interview preparation, not exhaustive coverage of the language specification.
+Blend general theoretical concepts with practical coding scenarios. Ensure the data is up-to-date with 2026 standards.\n\nCRITICAL: These must be ONLY open-ended theoretical questions and coding problems. DO NOT INCLUDE ANY Multiple Choice Questions (MCQs), true/false, or fill-in-the-blanks.
+
+Here is real-time search context from the internet containing the latest interview questions and trends for this exact subtopic. Ground your generated questions heavily on this factual evidence:
+${searchContext}
+
+Return ONLY valid JSON matching this exact structure (no markdown fences, just the raw JSON object):
+{
+  "questions": [
+    {
+      "id": "gen-unique-string-id",
+      "type": "theory" or "practical",
+      "difficulty": "Easy", "Medium", or "Hard",
+      "question": "The interview question text",
+      "guidance": "Brief hint on what the interviewer expects to hear",
+      "answer": "Detailed answer and explanation",
+      "codeTemplate": "Optional starting code snippet if practical"
+    }
+  ]
+}
+`;
+
+  let result = null;
+  const startTime = Date.now();
+  try {
+    const rawOutput = await callAIPipeline(prompt, "application/json", userId, "generateSubtopicQuestions");
+    result = repairAndParseJSON(rawOutput, "generateSubtopicQuestions");
+    if (!result || !result.questions) {
+      throw new Error("Failed to parse valid questions JSON");
+    }
+
+    // Append to PracticeSheet
+    if (userId) {
+      let sheet = await PracticeSheet.findOne({ userId, roadmapTopic: topic.toLowerCase(), level: parseInt(level, 10) });
+      if (!sheet) {
+        sheet = new PracticeSheet({
+          userId,
+          roadmapTopic: topic.toLowerCase(),
+          level: parseInt(level, 10),
+          milestones: []
+        });
+      }
+      
+      let msObj = sheet.milestones.find(m => m.milestoneId === milestone.id);
+      if (!msObj) {
+        msObj = { milestoneId: milestone.id, milestoneTitle: milestone.title, questions: [] };
+        sheet.milestones.push(msObj);
+        msObj = sheet.milestones[sheet.milestones.length - 1]; 
+      }
+      
+      msObj.questions.push(...result.questions.map(q => ({
+        ...q,
+        subtopicTitle: subtopic
+      })));
+      await sheet.save();
+    }
+
+    if (userId) {
+      trackAICost(userId, "gemini-1.5-flash", 1000, 2000).catch(console.error);
+    }
+
+    return result.questions;
+  } catch (err) {
+    console.error("[generateSubtopicQuestions] Error:", err);
+    throw err;
+  }
+}
