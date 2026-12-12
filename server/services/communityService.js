@@ -6,6 +6,7 @@ const getUserProfileSafe = (user) => {
   return {
     username: user.username,
     avatar: user.avatar,
+    cosmetics: user.cosmetics,
     selectedClass: user.selectedClass,
     level: user.level || 1,
     xp: user.xp || 0,
@@ -19,9 +20,8 @@ export async function getDiscoverUsers(username, filterQuery = "") {
     const user = await User.findOne({ username: username.toLowerCase() });
     if (!user) throw new Error("User not found");
 
-    // Exclude current user, current friends, and users who already have a request pending either way
+    // Exclude current friends and users who already have a request pending either way (keep self visible)
     const excludeList = [
-      user.username,
       ...(user.friends || []),
       ...(user.friendRequests || []),
       ...(user.sentRequests || [])
@@ -38,7 +38,7 @@ export async function getDiscoverUsers(username, filterQuery = "") {
       { $match: query },
       { $sort: { xp: -1 } },
       { $limit: 100 },
-      { $project: { username: 1, avatar: 1, selectedClass: 1, level: 1, xp: 1, wins: 1, losses: 1, _id: 0 } }
+      { $project: { username: 1, avatar: 1, cosmetics: 1, selectedClass: 1, level: 1, xp: 1, wins: 1, losses: 1, _id: 0 } }
     ]);
 
     return discoverUsers;

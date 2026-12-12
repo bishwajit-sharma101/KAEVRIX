@@ -24,6 +24,9 @@ import { aiQueue } from "../config/queue.js";
 import { Job } from "bullmq";
 import redisClient from "../config/redis.js";
 import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const router = express.Router();
 
@@ -620,14 +623,52 @@ router.post("/solo-xp", requireAuth, validate(soloXpSchema), async (req, res, ne
   }
 });
 
+router.post(
+  "/profile/upload-media",
+  requireAuth,
+  express.raw({ type: ["image/*", "video/*"], limit: "100mb" }),
+  async (req, res, next) => {
+    try {
+      const contentType = (req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      const extMap = {
+        "image/png": "png",
+        "image/jpeg": "jpg",
+        "image/jpg": "jpg",
+        "image/webp": "webp",
+        "image/gif": "gif",
+        "video/mp4": "mp4",
+        "video/webm": "webm",
+        "video/quicktime": "mov",
+        "video/ogg": "ogv",
+      };
+      const ext = extMap[contentType];
+      if (!ext || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: "Unsupported or empty media file." });
+      }
+      const __routesDir = path.dirname(fileURLToPath(import.meta.url));
+      const uploadsDir = path.join(__routesDir, "..", "uploads");
+      await fs.mkdir(uploadsDir, { recursive: true });
+      const filename = `${req.user.userId}-${crypto.randomUUID()}.${ext}`;
+      await fs.writeFile(path.join(uploadsDir, filename), req.body);
+      res.json({ url: `/api/uploads/${filename}` });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 router.post("/profile/cosmetics", requireAuth, validate(cosmeticsSchema), async (req, res, next) => {
-  const { banner, avatarFrame, profileEffect, avatar, avatarSeed } = req.body;
+  const { banner, bannerPosition, bannerVideo, bannerVideoPosition, avatarFrame, avatarPosition, profileEffect, avatar, avatarSeed } = req.body;
   try {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     user.cosmetics = user.cosmetics || {};
     if (banner !== undefined) user.cosmetics.banner = banner;
+    if (bannerPosition !== undefined) user.cosmetics.bannerPosition = bannerPosition;
+    if (bannerVideo !== undefined) user.cosmetics.bannerVideo = bannerVideo;
+    if (bannerVideoPosition !== undefined) user.cosmetics.bannerVideoPosition = bannerVideoPosition;
     if (avatarFrame !== undefined) user.cosmetics.avatarFrame = avatarFrame;
+    if (avatarPosition !== undefined) user.cosmetics.avatarPosition = avatarPosition;
     if (profileEffect !== undefined) user.cosmetics.profileEffect = profileEffect;
     if (avatarSeed !== undefined) user.cosmetics.avatarSeed = avatarSeed;
     if (avatar !== undefined) user.avatar = avatar;

@@ -177,3 +177,6 @@ server/generate_report.js
 .DS_Store
 Thumbs.db
 
+# Uploaded user media
+server/uploads/
+

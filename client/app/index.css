@@ -3430,6 +3430,17 @@ body {
   box-sizing: border-box;
 }
 
+.profile-hide-scrollbar,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.profile-hide-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .dashboard-sidebar {
   width: 220px;
   display: flex;

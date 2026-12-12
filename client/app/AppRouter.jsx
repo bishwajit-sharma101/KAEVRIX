@@ -16,6 +16,7 @@ import SoloStudyRoom from "./features/SoloStudy/SoloStudyRoom";
 import ModeSelection from "./features/GameArena/ModeSelection";
 import CommandCenter from "./features/Admin/CommandCenter";
 import PracticeSheetPage from "./features/Roadmap/PracticeSheetPage";
+import UserAvatar from "./components/common/UserAvatar";
 import { useTheme, useAudio, useAuth } from "./context";
 import { isTabFeatureLocked, getBottomBarTabs, getDrawerTabs } from "./config/tabsConfig";
 
@@ -448,9 +449,9 @@ export default function AppRouter(props) {
               <span 
                 className={`logo-text ${activeTab === "profile" ? "profile-active" : ""}`}
                 style={{ 
-                  color: activeTab === "profile" ? "#ffffff" : (isDarkMode ? "#ffffff" : "#0f172a"),
-                  WebkitTextFillColor: activeTab === "profile" ? "#ffffff" : (isDarkMode ? "#ffffff" : "#0f172a"),
-                  textShadow: activeTab === 'profile' ? '0 0 12px rgba(255, 106, 0, 0.5)' : 'none'
+                  color: "var(--text-light)",
+                  WebkitTextFillColor: "var(--text-light)",
+                  textShadow: isDarkMode ? '0 0 12px rgba(255, 106, 0, 0.5)' : 'none'
                 }}
               >
                 Kaevrix
@@ -467,15 +468,15 @@ export default function AppRouter(props) {
               style={{ 
                 display: "flex", 
                 flex: 1, 
-                background: (isDarkMode || isProfileTab) ? "rgba(10, 6, 4, 0.65)" : "rgba(255, 255, 255, 0.9)", 
+                background: `var(--header-search-bg, ${isDarkMode ? "rgba(10, 6, 4, 0.65)" : "rgba(255, 255, 255, 0.9)"})`, 
                 borderRadius: "28px", 
                 overflow: "hidden", 
                 border: isSearchFocused
-                  ? ((isDarkMode || isProfileTab) ? "1.5px solid #ff6a00" : "1.5px solid #ea580c")
-                  : ((isDarkMode || isProfileTab) ? "1.5px solid rgba(255, 106, 0, 0.25)" : "1.5px solid #fed7aa"), 
+                  ? (isDarkMode ? "1.5px solid #ff6a00" : "1.5px solid #ea580c")
+                  : `var(--header-search-border, ${isDarkMode ? "1.5px solid rgba(255, 106, 0, 0.25)" : "1.5px solid #fed7aa"})`, 
                 boxShadow: isSearchFocused
-                  ? ((isDarkMode || isProfileTab) ? "0 0 25px rgba(255, 106, 0, 0.35), inset 0 2px 4px rgba(0,0,0,0.4)" : "0 4px 20px rgba(255, 106, 0, 0.15)")
-                  : ((isDarkMode || isProfileTab) ? "0 4px 20px rgba(0, 0, 0, 0.3)" : "inset 0 1px 2px rgba(0,0,0,0.05)"),
+                  ? (isDarkMode ? "0 0 25px rgba(255, 106, 0, 0.35), inset 0 2px 4px rgba(0,0,0,0.4)" : "0 4px 20px rgba(255, 106, 0, 0.15)")
+                  : (isDarkMode ? "0 4px 20px rgba(0, 0, 0, 0.3)" : "inset 0 1px 2px rgba(0,0,0,0.05)"),
                 backdropFilter: "blur(12px)",
                 transition: "all 0.3s ease",
                 alignItems: "center"
@@ -484,7 +485,7 @@ export default function AppRouter(props) {
               <div style={{ display: "flex", alignItems: "center", paddingLeft: "18px" }}>
                 <span style={{
                   width: "8px", height: "8px", borderRadius: "50%",
-                  backgroundColor: isSearchFocused ? "#ff6a00" : ((isDarkMode || isProfileTab) ? "rgba(255, 106, 0, 0.4)" : "rgba(234, 88, 12, 0.3)"),
+                  backgroundColor: isSearchFocused ? "#ff6a00" : (isDarkMode ? "rgba(255, 106, 0, 0.4)" : "rgba(234, 88, 12, 0.3)"),
                   boxShadow: isSearchFocused ? "0 0 8px #ff6a00, 0 0 15px #ffb300" : "none",
                   transition: "all 0.3s ease"
                 }} />
@@ -499,7 +500,7 @@ export default function AppRouter(props) {
                 style={{ 
                   flex: 1, border: "none", background: "transparent", 
                   padding: "12px 14px", fontSize: "15px", outline: "none", 
-                  color: (isDarkMode || isProfileTab) ? "#ffffff" : "#0f172a",
+                  color: "var(--text-light)",
                   fontFamily: "'Outfit', var(--font-sans)"
                 }}
               />
@@ -618,12 +619,17 @@ export default function AppRouter(props) {
                   border: isProfileTab ? "1px solid rgba(255, 255, 255, 0.15)" : "1px solid var(--glass-border)", 
                   overflow: "hidden" 
                 }}>
-                  {avatar && (avatar.includes('http') || avatar.startsWith('data:')) ? <img src={avatar} alt="avatar" style={{width: "100%", height: "100%", objectFit: "cover"}}/> : avatar}
+                  <UserAvatar
+                    user={avatar}
+                    username={username}
+                    size="100%"
+                    mediaPosition={typeof window !== "undefined" ? localStorage.getItem("kaevrix_avatar_pos") : null}
+                  />
                 </div>
                 <div className="profile-info" style={{ display: "flex", flexDirection: "column" }}>
-                  <div className="profile-name" style={{ fontSize: "14px", fontWeight: "600", color: isProfileTab ? "#ffffff" : "var(--text-light)" }}>{username}</div>
+                  <div className="profile-name" style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-light)" }}>{username}</div>
                   <div className="profile-level-badge" style={{ fontSize: "11px", color: isProfileTab ? profileAccentColor : "var(--neon-orange)", fontWeight: "700" }}>
-                    LVL {level} <span style={{ color: isProfileTab ? "rgba(255, 255, 255, 0.5)" : "var(--text-muted)", fontWeight: "normal" }}>({xp % 200}/200)</span>
+                    LVL {level} <span style={{ color: "var(--text-muted)", fontWeight: "normal" }}>({xp % 200}/200)</span>
                   </div>
                 </div>
               </div>
@@ -827,7 +833,7 @@ export default function AppRouter(props) {
     <div className="app-container">
       {/* Dynamic Hell Mode styles */}
       {hellModeStyles}
-      {(!isCodingMode || status !== "solo_study") && status !== "command_center" && status !== "practice_sheet" && headerComponent}
+      {(!isCodingMode || status !== "solo_study") && status !== "command_center" && status !== "practice_sheet" && !(status === "idle" && isProfileTab) && headerComponent}
       {renderSearchHelperOverlay()}
 
       {/* 2. DASHBOARD OR GAME STATES */}
@@ -844,6 +850,7 @@ export default function AppRouter(props) {
           leaderboard={leaderboard}
           username={username}
           avatar={avatar}
+          setAvatar={setAvatar}
           selectedClass={selectedClass}
           getRankTitle={getRankTitle}
           onStartMatchmaking={startMatchmaking}

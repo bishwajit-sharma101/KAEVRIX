@@ -8,6 +8,7 @@ import PathfinderScheduler from "../Roadmap/PathfinderScheduler";
 import StudyHistory from "./StudyHistory";
 import { trackTelemetry, updateScrollDepth, incrementIdleTime, incrementPageDwellTime, incrementRageClicks, resetDeepMetrics } from "../../utils/telemetry.js";
 import { getSidebarTabs } from "../../config/tabsConfig";
+import UserAvatar from "../../components/common/UserAvatar";
 
 const TRENDING_TOPICS = [
   { icon: "⚡", label: "JavaScript", color: "#f59e0b", players: 1420 },
@@ -48,6 +49,7 @@ export default function Dashboard({
   leaderboard,
   username,
   avatar,
+  setAvatar,
   getRankTitle,
   onStartMatchmaking,
   backendUrl,
@@ -721,63 +723,179 @@ export default function Dashboard({
   const isProfile = activeTab === "profile";
   const sidebarAccentColor = isProfile ? profileAccentColor : "#ea580c";
 
+  useEffect(() => {
+    if (!isProfile) return;
+    document.documentElement.classList.add("profile-hide-scrollbar");
+    document.body.classList.add("profile-hide-scrollbar");
+    return () => {
+      document.documentElement.classList.remove("profile-hide-scrollbar");
+      document.body.classList.remove("profile-hide-scrollbar");
+    };
+  }, [isProfile]);
+
+  const renderSidebarIcon = (id, locked, isActive) => {
+    const strokeColor = locked ? "var(--text-muted)" : (isActive ? sidebarAccentColor : "currentColor");
+    const common = {
+      width: 17,
+      height: 17,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: strokeColor,
+      strokeWidth: 1.9,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      style: { flexShrink: 0, transition: "stroke 0.2s ease, transform 0.2s ease" },
+    };
+    if (locked) {
+      return (
+        <svg {...common}>
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      );
+    }
+    switch (id) {
+      case "duels":
+        return (
+          <svg {...common}>
+            <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
+            <line x1="13" y1="19" x2="19" y2="13" />
+            <line x1="16" y1="16" x2="20" y2="20" />
+            <line x1="19" y1="21" x2="21" y2="19" />
+            <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
+            <line x1="5" y1="14" x2="9" y2="18" />
+            <line x1="7" y1="17" x2="4" y2="20" />
+          </svg>
+        );
+      case "pathfinder":
+        return (
+          <svg {...common}>
+            <circle cx="12" cy="12" r="9" />
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+          </svg>
+        );
+      case "chronos":
+        return (
+          <svg {...common}>
+            <circle cx="12" cy="13" r="8" />
+            <polyline points="12 9 12 13 15 15" />
+            <line x1="9" y1="2" x2="15" y2="2" />
+            <line x1="12" y1="2" x2="12" y2="5" />
+          </svg>
+        );
+      case "community":
+        return (
+          <svg {...common}>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        );
+      case "history":
+        return (
+          <svg {...common}>
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <line x1="9" y1="7" x2="16" y2="7" />
+            <line x1="9" y1="11" x2="14" y2="11" />
+          </svg>
+        );
+      case "rankings":
+        return (
+          <svg {...common}>
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+        );
+      case "profile":
+      default:
+        return (
+          <svg {...common}>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M20 21a8 8 0 0 0-16 0" />
+          </svg>
+        );
+    }
+  };
+
   return (
-    <div className="dashboard-wrapper">
+    <div className="dashboard-wrapper" style={isProfile ? { paddingTop: "32px" } : undefined}>
 
       {/* Sidebar Navigation */}
-      <div className={`dashboard-sidebar ${isProfile ? "dark-theme" : ""}`}>
-        <div style={{ marginBottom: "8px", padding: "0 12px" }} className="dashboard-sidebar-title">
-          <span style={{ fontSize: "10px", fontWeight: "800", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "2px", fontFamily: "var(--font-gamer)" }}>NAVIGATION SYSTEM</span>
-        </div>
-        <div className="dashboard-sidebar-nav">
-          {navItems.map(item => {
-            const locked = isTabLocked(item.id);
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleTabChange(item.id)}
-                className={`hud-nav-btn ${activeTab === item.id ? "hud-nav-btn-active" : ""}`}
-                style={{ 
-                  width: "100%",
-                  ...(locked ? { opacity: 0.45, filter: "grayscale(0.5)" } : {})
-                }}
-              >
-                <span style={{ fontSize: "15px" }}>{locked ? "🔒" : item.icon}</span>
-                <span style={{ fontFamily: "var(--font-outfit)" }}>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Quick Stats Widget */}
-        <div className="hud-stats-box dashboard-stats-widget" style={{ marginTop: "24px" }}>
-          <div style={{ fontSize: "10px", fontWeight: "800", color: sidebarAccentColor, textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: "12px", fontFamily: "var(--font-gamer)", display: "flex", alignItems: "center", gap: "5px" }}>
-            <span className="hud-pulse-dot" style={{ color: sidebarAccentColor }} />
-            LIVE ACTIVITY
+      <div
+        className={`dashboard-sidebar ${isProfile ? "dark-theme" : ""}`}
+        style={isProfile ? { width: "252px", top: "14px", gap: "14px" } : undefined}
+      >
+        {isProfile && (
+          <div
+            onClick={() => handleTabChange("duels")}
+            style={{
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              padding: "0 0 8px 0",
+              marginTop: "-22px",
+            }}
+            title="Back to Arena"
+          >
+            <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: "40px", height: "40px", objectFit: "contain", display: "block" }} />
+            <span
+              className="logo-text profile-active"
+              style={{
+                color: "var(--text-light)",
+                WebkitTextFillColor: "var(--text-light)",
+                fontSize: "20px",
+                fontWeight: "900",
+                letterSpacing: "1.5px",
+                textShadow: isDarkMode ? "0 0 12px rgba(255, 106, 0, 0.5)" : "none",
+              }}
+            >
+              Kaevrix
+            </span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px" }}>
-              <span style={{ color: "var(--text-muted)", fontWeight: "500" }}>Battles now</span>
-              <span style={{ fontWeight: "800", color: sidebarAccentColor, fontFamily: "monospace" }}>1,247</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px" }}>
-              <span style={{ color: "var(--text-muted)", fontWeight: "500" }}>Players online</span>
-              <span style={{ fontWeight: "800", color: "#10b981", fontFamily: "monospace" }}>3,821</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px" }}>
-              <span style={{ color: "var(--text-muted)", fontWeight: "500" }}>Videos in queue</span>
-              <span style={{ fontWeight: "800", color: "#8b5cf6", fontFamily: "monospace" }}>94</span>
-            </div>
+        )}
+        <div style={isProfile ? { paddingTop: "8px" } : undefined}>
+          <div style={{ marginBottom: isProfile ? "12px" : "8px", padding: "0 12px" }} className="dashboard-sidebar-title">
+            <span style={{ fontSize: "10px", fontWeight: "800", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "2px", fontFamily: "var(--font-gamer)" }}>NAVIGATION</span>
           </div>
-          
-          {/* Waveform graphic inside the widget for gaming aesthetic */}
-          <div style={{ height: "20px", marginTop: "14px", opacity: 0.25, display: "flex", alignItems: "flex-end", gap: "2px" }}>
-            <div style={{ flex: 1, height: "40%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 1.2s infinite alternate" }} />
-            <div style={{ flex: 1, height: "70%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 0.8s infinite alternate-reverse" }} />
-            <div style={{ flex: 1, height: "25%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 1.5s infinite alternate" }} />
-            <div style={{ flex: 1, height: "90%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 0.6s infinite alternate-reverse" }} />
-            <div style={{ flex: 1, height: "50%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 1.1s infinite alternate" }} />
-            <div style={{ flex: 1, height: "75%", background: sidebarAccentColor, borderRadius: "1px", animation: "pulse 0.9s infinite alternate-reverse" }} />
+          <div className="dashboard-sidebar-nav" style={isProfile ? { gap: "8px" } : undefined}>
+            {navItems.map(item => {
+              const locked = isTabLocked(item.id);
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleTabChange(item.id)}
+                  className={`hud-nav-btn ${!isProfile && isActive ? "hud-nav-btn-active" : ""}`}
+                  style={{ 
+                    width: "100%",
+                    ...(isProfile ? {
+                      padding: "11px 12px",
+                      fontSize: "15px",
+                      gap: "12px",
+                      borderRadius: "0 8px 8px 0",
+                      borderLeft: isActive ? `2px solid ${sidebarAccentColor}` : "2px solid transparent",
+                      background: isActive ? `linear-gradient(90deg, ${sidebarAccentColor}18, transparent)` : "transparent",
+                      color: isActive ? "#ffffff" : "var(--text-muted)",
+                      fontWeight: isActive ? "800" : "600",
+                    } : {}),
+                    ...(locked ? { opacity: 0.45, filter: "grayscale(0.5)" } : {})
+                  }}
+                >
+                  {isProfile
+                    ? renderSidebarIcon(item.id, locked, isActive)
+                    : <span style={{ fontSize: "15px" }}>{locked ? "🔒" : item.icon}</span>
+                  }
+                  <span style={{ fontFamily: "var(--font-outfit)", letterSpacing: isProfile ? "0.2px" : undefined }}>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -787,6 +905,7 @@ export default function Dashboard({
         {activeTab === "profile" && (
           <ProfilePanel 
             username={username} 
+            setAvatar={setAvatar}
             selectedClass={selectedClass} 
             onSurpassLimits={onSurpassLimits} 
             onTestJourneyDay={onTestJourneyDay} 
@@ -804,6 +923,7 @@ export default function Dashboard({
             showSystemSettings={showSystemSettings}
             setShowSystemSettings={setShowSystemSettings}
             setProfileAccentColor={setProfileAccentColor}
+            cinematicIntro={true}
           />
         )}
 
@@ -1109,7 +1229,7 @@ export default function Dashboard({
                     <div key={player.username} style={{ display: "flex", alignItems: "center", gap: "14px", padding: "14px 18px", background: player.username?.toLowerCase() === username?.toLowerCase() ? "#fff7ed" : "#f8fafc", borderRadius: "12px", border: player.username?.toLowerCase() === username?.toLowerCase() ? "2px solid #ff6a00" : "1px solid #e2e8f0" }}>
                       <span style={{ width: "28px", textAlign: "center", fontWeight: "900", fontSize: "18px", color: idx === 0 ? "#f59e0b" : idx === 1 ? "#94a3b8" : idx === 2 ? "#b45309" : "#cbd5e1" }}>#{idx + 1}</span>
                       <div style={{ width: "38px", height: "38px", borderRadius: "50%", background: "linear-gradient(135deg, #ff6a00, #ffb300)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", overflow: "hidden" }}>
-                        {player.avatar ? ((player.avatar.includes('http') || player.avatar.startsWith('data:')) ? <img src={player.avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : player.avatar) : "👤"}
+                        <UserAvatar user={player} username={player.username} size="100%" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: "700", fontSize: "15px", color: "var(--text-light)" }}>{player.username}</div>
@@ -1257,13 +1377,7 @@ export default function Dashboard({
                       transform: "rotate(45deg)"
                     }}>
                       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-45deg) scale(1.45)" }}>
-                        {player.avatar ? (
-                          (player.avatar.includes('http') || player.avatar.startsWith('data:')) 
-                            ? <img src={player.avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> 
-                            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "var(--bg-dark-surface)" }}>{player.avatar}</div>
-                        ) : (
-                          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "var(--bg-dark-surface)" }}>👤</div>
-                        )}
+                        <UserAvatar user={player} username={player.username} size="100%" />
                       </div>
                     </div>
                     

@@ -6,7 +6,7 @@ import * as sound from "./utils/audio";
 import AppRouter from "./AppRouter";
 import GlobalSplashScreen from "./features/Shared/GlobalSplashScreen";
 import { trackTelemetry } from "./utils/telemetry";
-import { DEFAULT_AVATAR, getBlobatarUrl, isImageAvatar } from "./utils/avatar";
+import { DEFAULT_AVATAR, getBlobatarUrl, isValidMediaInput } from "./utils/avatar";
 import { ThemeProvider, AudioProvider, AuthProvider } from "./context";
 import { getBackendUrl } from "./services/apiClient";
 
@@ -452,7 +452,7 @@ export default function App() {
 
   useEffect(() => {
     // If the user has a legacy emoji or old dicebear avatar, upgrade them to Blobatar
-    if (avatar && (!isImageAvatar(avatar) || avatar.includes("dicebear.com"))) {
+    if (avatar && (!isValidMediaInput(avatar) || avatar.includes("dicebear.com"))) {
       const upgradeUrl = getBlobatarUrl(username || "Cypher");
       setAvatar(upgradeUrl);
       localStorage.setItem("kaevrix_avatar", upgradeUrl);

@@ -1,47 +1,44 @@
-KAEVRIX (ytPlay) — PRODUCTION, SECURITY, SEO & CODEBASE AUDIT
+KAEVRIX (ytPlay) — OPEN PROBLEMS & TECH DEBT
 ====================================================================
 
-1. CRITICAL SECURITY BLOCKERS
------------------------------
-- [x] Rate-limit bypass header in production:
-      Removed x-kaevrix-cert-test bypass from server/middleware/rateLimiter.js.
-- [x] Unauthenticated Socket.IO identity:
-      Added JWT handshake verification (io.use) and verified identity in server/sockets/socketHandler.js + client/app/AppClient.jsx.
-      Added chat receiver/message validation (non-empty, max 2000 chars, no self-messaging).
-- [x] Client-controlled XP awards + XP lock bypass:
-      Removed x-kaevrix-cert-test bypass from /solo-xp in server/routes/apiRoutes.js, capped soloXpSchema to 500, and added server-side per-request ceiling + 5000 XP/hr Redis cap.
-- [x] Publicly exposed /metrics endpoint:
-      Restricted /metrics in production via METRICS_TOKEN bearer auth or requireAuth + requireAdmin in server/server.js.
-- [x] AI budget fail-open:
-      Updated checkKillSwitch() in server/services/budgetTracker.js to fail closed in production on Redis/Mongo errors.
+1. SECURITY
+-----------
+- [ ] Incomplete socket identity in matchmaking (join_queue):
+      server/sockets/socketHandler.js verifies JWT on connection, but join_queue still accepts a client-supplied username and overwrites socket.username, leaving a user-spoofing risk.
 
-2. DEPLOYMENT, NETWORKING & OPS
--------------------------------
-- [x] AppClient.jsx vs apiClient.js backend URL mismatch:
-      Unified AppClient.jsx, WelcomeScreen.jsx, ProfilePanel.jsx, CognitivePathfinder.jsx, useWelcomeState.js, and telemetry.js on getBackendUrl() from client/app/services/apiClient.js.
-- [x] Cross-site refresh cookie (SameSite=Lax):
-      Made COOKIE_SAMESITE configurable (lax | strict | none) in server/routes/apiRoutes.js and server/config/validateEnv.js.
-- [x] Missing root scripts:
-      Added start, lint, and test scripts to root package.json.
+2. PATHFINDER & PROGRESS INTEGRITY
+----------------------------------
+- [ ] Browser-only progress storage:
+      Roadmaps and schedules live in localStorage, so they do not reliably sync across devices and are lost if browser data is cleared.
+- [ ] Split progress trackers:
+      Milestone completion, subtopic progress, Chronos streaks, practice questions, and XP use separate data/storage and can disagree on actual progress.
+- [ ] Completion without mastery checks:
+      Some flows allow marking steps or milestones complete directly without requiring a quiz or boss challenge check.
+- [ ] Chronos ignores levels 9–12:
+      The roadmap supports up to 12 levels, but the Chronos scheduler only counts levels 1–8.
+- [ ] Research results lack visible evidence trail:
+      Research mode gathers evidence, but the learner is not shown clear citations or sources to verify the path's claims.
+- [ ] Misleading displayed AI provider:
+      The interface says "Gemma AI", while the backend may use another configured provider.
+- [ ] Inconsistent external-AI import validation:
+      Initial path imports validate a defined structure, while edits to an existing path accept looser JSON, risking malformed or inconsistent roadmap data.
+
+3. DEPLOYMENT & ASSETS
+----------------------
 - [ ] Copyrighted commercial MP3s in client/public/songs/:
       Replace commercial tracks with royalty-free audio before public deployment.
 
-3. BUILD & LINT HEALTH
+4. BUILD & LINT HEALTH
 ----------------------
-- [x] Fixed client/app/page.js setState-in-effect error (replaced with useSyncExternalStore).
-- [ ] Remaining ESLint errors/warnings across older client components (e.g., react-hooks/set-state-in-effect, react/no-unescaped-entities in Dashboard/Roadmap/AppClient).
+- [ ] Remaining ESLint errors/warnings across older client components:
+      react-hooks/set-state-in-effect, react/no-unescaped-entities, etc. in Dashboard/Roadmap/AppClient.
 
-4. SEO & NEXT.JS ARCHITECTURE
+5. SEO & NEXT.JS ARCHITECTURE
 -----------------------------
-- [x] Added full OpenGraph, Twitter, metadataBase, and robots metadata in client/app/layout.js.
-- [x] Added client/app/robots.js and client/app/sitemap.js.
 - [ ] Full SSR public landing / URL routing:
       client/app/page.js still mounts AppClient with ssr: false for auth/localStorage compatibility; split public marketing/leaderboard routes if organic search indexing is required.
 
-5. FOLDER STRUCTURE & CODE QUALITY
-----------------------------------
-- [x] Removed legacy & scratch clutter:
-      Deleted client-old/, scratch/, server/scratch/, client/public/recovered_roadmap.json, client/app/contexts/, client/app/components/WelcomeScreen/, and ad-hoc root scripts.
-- [x] Removed leftover .simulator-pre-loader script hack from client/app/layout.js.
+6. CODE QUALITY & STRUCTURE
+---------------------------
 - [ ] Oversized monoliths to split incrementally:
       client/app/features/Auth/WelcomeScreen.jsx, client/app/AppRouter.jsx, client/app/AppClient.jsx, server/routes/apiRoutes.js.

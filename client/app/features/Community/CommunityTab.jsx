@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import * as sound from "../../utils/audio";
 import ProfilePanel from "../Dashboard/ProfilePanel";
+import UserAvatar from "../../components/common/UserAvatar";
 
 export default function CommunityTab({ username, backendUrl, getRankTitle, isDarkMode, socket, featureGates = {} }) {
   const [friends, setFriends] = useState([]);
@@ -1070,13 +1071,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
       )}
       <div className="cv4-avatar">
         <div className="cv4-avatar-ring" />
-        {user.avatar ? (
-          (user.avatar.includes('http') || user.avatar.startsWith('data:'))
-            ? <img src={user.avatar} alt="" /> 
-            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", background: "rgba(255,106,0,0.08)" }}>{user.avatar}</div>
-        ) : (
-          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", background: "rgba(255,106,0,0.08)" }}>👤</div>
-        )}
+        <UserAvatar user={user} username={user.username} size="100%" />
         <div className={`cv4-status-dot ${onlineUsers.has(user.username) ? 'cv4-status-online' : 'cv4-status-offline'}`} />
       </div>
       {/* Player Info */}
@@ -1205,11 +1200,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
                     >
                       <div className="cv4-avatar" style={{ width: "34px", height: "34px" }}>
                         <div className="cv4-avatar-ring" style={{ borderColor: isActive ? "var(--neon-orange)" : "var(--glass-border)" }} />
-                        {user.avatar && (user.avatar.includes('http') || user.avatar.startsWith('data:')) ? (
-                          <img src={user.avatar} alt="" />
-                        ) : (
-                          <div style={{width:"100%",height:"100%",background:"rgba(255,106,0,0.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>👤</div>
-                        )}
+                        <UserAvatar user={user} username={user.username} size="100%" />
                         <div className={`cv4-status-dot ${onlineUsers.has(user.username) ? 'cv4-status-online' : 'cv4-status-offline'}`} style={{ width: "9px", height: "9px", bottom: 0, right: 0 }} />
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -1263,11 +1254,7 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
                           </button>
                           <div className="cv4-avatar" style={{ width: "36px", height: "36px", marginRight: "12px" }}>
                             <div className="cv4-avatar-ring" style={{ borderColor: "var(--neon-orange)" }} />
-                            {activeUserObj?.avatar && (activeUserObj.avatar.includes('http') || activeUserObj.avatar.startsWith('data:')) ? (
-                              <img src={activeUserObj.avatar} alt="" />
-                            ) : (
-                              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "rgba(255,106,0,0.08)" }}>👤</div>
-                            )}
+                            <UserAvatar user={activeUserObj || activeChatUser} username={activeChatUser} size="100%" />
                             <div className={`cv4-status-dot ${onlineUsers.has(activeChatUser) ? 'cv4-status-online' : 'cv4-status-offline'}`} style={{ width: "9px", height: "9px", bottom: 0, right: 0 }} />
                           </div>
                           <div>
@@ -1425,10 +1412,12 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
               user={user} 
               index={(currentPage - 1) * itemsPerPage + idx + 1}
               action={
-                sentThisSession.includes(user.username) 
-                  ? <span className="cv4-sent-badge">SENT ✓</span>
-                  : <button className="cv4-add-btn" onClick={(e) => handleSendRequest(e, user.username)}>ADD</button>
-              } 
+                user.username?.toLowerCase() === username?.toLowerCase()
+                  ? <span className="cv4-sent-badge">YOU</span>
+                  : sentThisSession.includes(user.username)
+                    ? <span className="cv4-sent-badge">SENT ✓</span>
+                    : <button className="cv4-add-btn" onClick={(e) => handleSendRequest(e, user.username)}>ADD</button>
+              }
             />
           ))}
 
@@ -1463,10 +1452,10 @@ export default function CommunityTab({ username, backendUrl, getRankTitle, isDar
       {/* Profile Modal */}
       {selectedProfileUser && (
         <div className="cv4-modal-overlay" onClick={() => { sound.playClockTick(); setSelectedProfileUser(null); }}>
-          <div className="cv4-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="cv4-modal-card" style={{ animation: "none" }} onClick={(e) => e.stopPropagation()}>
             <button className="cv4-close-btn" onClick={() => { sound.playClockTick(); setSelectedProfileUser(null); }}>✕</button>
             <div style={{ padding: "32px" }}>
-              <ProfilePanel username={selectedProfileUser} selectedClass={null} />
+              <ProfilePanel username={selectedProfileUser} selectedClass={null} cinematicIntro={true} />
             </div>
           </div>
         </div>

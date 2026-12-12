@@ -1,4 +1,13 @@
 import { blobatarUri } from "blobatar/uri";
+import { getBackendUrl } from "../services/apiClient";
+
+export const resolveMediaUrl = (url) => {
+  if (!url || typeof url !== "string") return url;
+  if (url.startsWith("/api/uploads/")) {
+    return `${getBackendUrl()}${url}`;
+  }
+  return url;
+};
 
 /**
  * Generates a deterministic SVG data URI for a Blobatar avatar.
@@ -11,11 +20,45 @@ export const getBlobatarUrl = (seed) => {
 export const DEFAULT_AVATAR = getBlobatarUrl("Cypher");
 
 /**
+ * Checks if the avatar string is a video URL or video data URI.
+ */
+export const isVideoAvatar = (avatar) => {
+  if (!avatar || typeof avatar !== "string") return false;
+  const trimmed = avatar.trim().toLowerCase();
+  if (trimmed.startsWith("data:video/")) return true;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("blob:") || trimmed.startsWith("/api/uploads/")) {
+    const cleanPath = trimmed.split("?")[0].split("#")[0];
+    return /\.(mp4|webm|ogg|ogv|mov|m4v)$/.test(cleanPath);
+  }
+  return false;
+};
+
+export const isGifAvatar = (avatar) => {
+  if (!avatar || typeof avatar !== "string") return false;
+  const trimmed = avatar.trim().toLowerCase();
+  if (trimmed.startsWith("data:image/gif")) return true;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("blob:") || trimmed.startsWith("/api/uploads/")) {
+    const cleanPath = trimmed.split("?")[0].split("#")[0];
+    return /\.gif$/.test(cleanPath);
+  }
+  return false;
+};
+
+export const isValidMediaInput = (val) => {
+  if (!val || typeof val !== "string") return false;
+  const trimmed = val.trim().toLowerCase();
+  if (trimmed.startsWith("data:image/") || trimmed.startsWith("data:video/")) return true;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("blob:") || trimmed.startsWith("/api/uploads/")) return true;
+  return false;
+};
+
+/**
  * Checks if the avatar string is a valid renderable image (HTTP URL or SVG data URI).
  */
 export const isImageAvatar = (avatar) => {
   if (!avatar || typeof avatar !== "string") return false;
   return (
+    avatar.startsWith("/api/uploads/") ||
     avatar.startsWith("data:image/") ||
     avatar.startsWith("blob:") ||
     avatar.includes("http://") ||
@@ -33,13 +76,15 @@ export const isCustomPhotoAvatar = (avatar) => {
   if (avatar.includes("blobatar")) return false;
   if (avatar.includes("dicebear")) return false;
 
-  // Real external image URLs or uploaded image data URIs
+  // Real external image URLs, uploaded media paths, or uploaded image data URIs
   return (
+    avatar.startsWith("/api/uploads/") ||
     avatar.startsWith("http://") ||
     avatar.startsWith("https://") ||
     avatar.startsWith("data:image/png") ||
     avatar.startsWith("data:image/jpeg") ||
     avatar.startsWith("data:image/webp") ||
+    avatar.startsWith("data:image/gif") ||
     avatar.startsWith("blob:")
   );
 };
@@ -53,7 +98,11 @@ const SEED_PREFIXES = ["Nova", "Apex", "Vortex", "Echo", "Kage", "Phantom", "Ast
  */
 export const avatarService = {
   getBlobatarUrl,
+  resolveMediaUrl,
   isImageAvatar,
+  isVideoAvatar,
+  isGifAvatar,
+  isValidMediaInput,
   isCustomPhotoAvatar,
   DEFAULT_AVATAR,
 
@@ -80,10 +129,13 @@ export const avatarService = {
       "Cypher"
     );
 
-    // 2. Check if user has an external custom photo avatar
+    // 2. Check if user has a video or external custom photo avatar
     const avatar = typeof user === "object" ? user?.avatar : (typeof user === "string" ? user : null);
+    if (avatar && isVideoAvatar(avatar)) {
+      return { type: "video", src: resolveMediaUrl(avatar), seed };
+    }
     if (avatar && isCustomPhotoAvatar(avatar)) {
-      return { type: "image", src: avatar, seed };
+      return { type: "image", src: resolveMediaUrl(avatar), seed };
     }
 
     // 3. Otherwise it's a Blobatar

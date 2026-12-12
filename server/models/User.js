@@ -85,7 +85,11 @@ const userSchema = new mongoose.Schema({
   },
   cosmetics: {
     banner: { type: String, default: "" },
+    bannerPosition: { type: String, default: "50% 50% 1" },
+    bannerVideo: { type: String, default: "" },
+    bannerVideoPosition: { type: String, default: "50% 50% 1" },
     avatarFrame: { type: String, default: "" },
+    avatarPosition: { type: String, default: "50% 50% 1" },
     profileEffect: { type: String, default: "" }
   },
   role: {

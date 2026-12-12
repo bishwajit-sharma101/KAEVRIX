@@ -42,10 +42,49 @@ export const soloXpSchema = z.object({
 
 export const cosmeticsSchema = z.object({
   body: z.object({
-    banner: z.string().max(1000).optional(),
+    banner: z
+      .string()
+      .refine(
+        (val) =>
+          val === "" ||
+          val === "none" ||
+          val.startsWith("/api/uploads/") ||
+          val.startsWith("https://") ||
+          val.startsWith("http://") ||
+          val.startsWith("data:image/") ||
+          val.startsWith("data:video/"),
+        "Invalid banner format"
+      )
+      .optional(),
+    bannerPosition: z.string().max(40).optional(),
+    bannerVideo: z
+      .string()
+      .refine(
+        (val) =>
+          val === "" ||
+          val.startsWith("/api/uploads/") ||
+          val.startsWith("https://") ||
+          val.startsWith("http://") ||
+          val.startsWith("data:video/"),
+        "Invalid banner video format"
+      )
+      .optional(),
+    bannerVideoPosition: z.string().max(40).optional(),
     avatarFrame: z.string().max(1000).optional(),
+    avatarPosition: z.string().max(40).optional(),
     profileEffect: z.string().max(1000).optional(),
-    avatar: z.string().max(20000).optional(),
+    avatar: z
+      .string()
+      .refine(
+        (val) =>
+          val.startsWith("/api/uploads/") ||
+          val.startsWith("https://") ||
+          val.startsWith("http://") ||
+          val.startsWith("data:image/") ||
+          val.startsWith("data:video/"),
+        "Invalid avatar format"
+      )
+      .optional(),
     avatarSeed: z.string().max(200).optional(),
     username: z.string().max(100).optional()
   }),

@@ -10,6 +10,8 @@ import { nodeProfilingIntegration } from "@sentry/profiling-node";
 import cookieParser from "cookie-parser";
 import crypto from "crypto";
 import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 import connectDB from "./config/db.js";
 import { init as initGameService } from "./services/gameService.js";
@@ -108,7 +110,7 @@ const corsOptions = {
 };
 app.use(cors(corsOptions));
 
-app.use(express.json());
+app.use(express.json({ limit: "100mb" }));
 app.use(apiReliabilityMiddleware);
 
 const httpServer = createServer(app);
@@ -174,6 +176,14 @@ async function sendMetrics(req, res) {
 }
 
 // Mount API Routes
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const uploadsDir = path.join(__serverDir, "uploads");
+fs.mkdirSync(uploadsDir, { recursive: true });
+app.use("/api/uploads", (req, res, next) => {
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  next();
+}, express.static(uploadsDir, { maxAge: "7d" }));
+
 app.use("/api/admin", requireAuth, requireAdmin, adminRouter);
 app.use("/api", apiRouter);
 

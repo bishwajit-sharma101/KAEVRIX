@@ -50,6 +50,7 @@ export function UserAvatar({
   size = "md",
   interactiveGaze = false,
   gazeTarget = undefined,
+  mediaPosition = null,
   frame = null,
   frameStyle = {},
   className = "",
@@ -77,6 +78,19 @@ export function UserAvatar({
 
   const isInteractive = (interactiveGaze || gazeTarget !== undefined) && avatarInfo.type === "blobatar";
 
+  const posString = mediaPosition || (typeof user === "object" ? user?.cosmetics?.avatarPosition : null) || "50% 50% 1";
+  const [posX = "50%", posY = "50%", zoomStr = "1"] = String(posString).split(" ");
+  const zoomVal = Number(zoomStr) || 1;
+  const mediaStyle = {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    objectPosition: `${posX} ${posY}`,
+    transform: zoomVal !== 1 ? `scale(${zoomVal})` : undefined,
+    transformOrigin: `${posX} ${posY}`,
+    display: "block",
+  };
+
   return (
     <div
       className={`user-avatar-container ${className}`}
@@ -84,11 +98,21 @@ export function UserAvatar({
       onClick={onClick}
       data-avatar-type={avatarInfo.type}
     >
-      {avatarInfo.type === "image" ? (
+      {avatarInfo.type === "video" ? (
+        <video
+          src={avatarInfo.src}
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-label={alt}
+          style={mediaStyle}
+        />
+      ) : avatarInfo.type === "image" ? (
         <img
           src={avatarInfo.src}
           alt={alt}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          style={mediaStyle}
           loading="lazy"
         />
       ) : isInteractive ? (
