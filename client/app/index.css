@@ -83,6 +83,17 @@ body {
   padding: 0 20px;
 }
 
+.app-container.arena-app-container {
+  width: 100%;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.arena-app-container .desktop-profile-only {
+  display: none !important;
+}
+
 @media (max-width: 768px) {
   .app-container {
     padding: 0;
@@ -3464,6 +3475,77 @@ body {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
+}
+
+@media (max-width: 1280px) {
+  .dashboard-content .arena-video-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+.arena-video-grid .hud-card {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.arena-video-grid .hud-card::after {
+  display: none;
+}
+
+.arena-video-grid .hud-thumbnail-wrap {
+  border-radius: 12px;
+}
+
+.arena-video-details {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 2px 0;
+}
+
+.arena-channel-avatar {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff6a00, #7628a8);
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.arena-video-copy {
+  min-width: 0;
+}
+
+.arena-video-copy h4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0 0 5px;
+  color: var(--text-light);
+  font-family: var(--font-outfit);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.arena-video-copy p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .dashboard-content .arena-video-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 
 .header-search-container {

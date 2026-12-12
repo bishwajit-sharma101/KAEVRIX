@@ -471,14 +471,16 @@ export default function AppRouter(props) {
                 </svg>
               </button>
             )}
-            <div className="logo-container" onClick={resetToDashboard} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "10px" }}>
-              <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: "40px", height: "40px", objectFit: "contain", display: "block" }} />
+            <div className="logo-container" onClick={resetToDashboard} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: activeTab === "profile" ? "10px" : "8px" }}>
+              <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: activeTab === "profile" ? "40px" : "32px", height: activeTab === "profile" ? "40px" : "32px", objectFit: "contain", display: "block" }} />
               <span 
                 className={`logo-text ${activeTab === "profile" ? "profile-active" : ""}`}
                 style={{ 
                   color: "var(--text-light)",
                   WebkitTextFillColor: "var(--text-light)",
                   textShadow: isDarkMode ? '0 0 12px rgba(255, 106, 0, 0.5)' : 'none'
+                  ,fontSize: activeTab === "profile" ? undefined : "20px"
+                  ,letterSpacing: activeTab === "profile" ? undefined : "3px"
                 }}
               >
                 Kaevrix
@@ -622,7 +624,7 @@ export default function AppRouter(props) {
             )}
 
             {/* Desktop-only Profile and Logout */}
-            <div className="desktop-profile-only" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div className="desktop-profile-only" style={{ display: "none", alignItems: "center", gap: "10px" }}>
               <div className="header-profile" style={{ 
                 display: "flex", 
                 alignItems: "center", 
@@ -857,7 +859,7 @@ export default function AppRouter(props) {
   );
 
   return (
-    <div className="app-container">
+    <div className={"app-container " + (status === "idle" && !isProfileTab ? "arena-app-container" : "")}>
       {/* Dynamic Hell Mode styles */}
       {hellModeStyles}
       {(!isCodingMode || status !== "solo_study") && status !== "command_center" && status !== "practice_sheet" && !(status === "idle" && isProfileTab) && headerComponent}
@@ -877,6 +879,8 @@ export default function AppRouter(props) {
           leaderboard={leaderboard}
           username={username}
           avatar={avatar}
+          level={level}
+          xp={xp}
           setAvatar={setAvatar}
           selectedClass={selectedClass}
           getRankTitle={getRankTitle}

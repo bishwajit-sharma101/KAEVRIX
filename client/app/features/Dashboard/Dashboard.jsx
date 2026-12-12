@@ -49,6 +49,8 @@ export default function Dashboard({
   leaderboard,
   username,
   avatar,
+  level = 1,
+  xp = 0,
   setAvatar,
   getRankTitle,
   onStartMatchmaking,
@@ -97,11 +99,14 @@ export default function Dashboard({
   const [activeMilestones, setActiveMilestones] = useState([]);
   const [allTodayVideos, setAllTodayVideos] = useState([]);
   const [todayCycleIndex, setTodayCycleIndex] = useState(0);
+  const [isNavCollapsed, setIsNavCollapsed] = useState(false);
+  const [isQuestCollapsed, setIsQuestCollapsed] = useState(false);
+  const [showSidebarAccountMenu, setShowSidebarAccountMenu] = useState(false);
 
   const todayVideos = useMemo(() => {
     if (allTodayVideos.length === 0) return [];
     const start = todayCycleIndex;
-    const end = start + 4;
+    const end = start + 6;
     if (end <= allTodayVideos.length) {
       return allTodayVideos.slice(start, end);
     } else {
@@ -661,8 +666,6 @@ export default function Dashboard({
   });
 
   const renderVideoCardContent = (video, defaultCategory) => {
-    const category = video.category || defaultCategory || "Training";
-    const catStyle = getCategoryStyle(category);
     return (
       <>
         {/* 16:9 Thumbnail */}
@@ -676,18 +679,6 @@ export default function Dashboard({
           {/* Gradient overlay */}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 55%)" }} />
 
-          {/* LIVE badge */}
-          <div style={{ position: "absolute", top: "10px", left: "10px", background: "#ef4444", color: "#fff", padding: "3px 8px", borderRadius: "6px", fontSize: "10px", fontWeight: "900", display: "flex", alignItems: "center", gap: "5px", fontFamily: "var(--font-gamer)", letterSpacing: "0.5px" }}>
-            <span style={{ width: "5.5px", height: "5.5px", borderRadius: "50%", background: "#fff", animation: "pulse 1.5s infinite" }} />
-            LIVE
-          </div>
-
-          {/* Queue count */}
-          <div style={{ position: "absolute", top: "10px", right: "10px", background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)", color: "#fff", padding: "3px 8px", borderRadius: "6px", fontSize: "10px", fontWeight: "800", border: "1px solid rgba(255,255,255,0.12)", display: "flex", alignItems: "center", gap: "4px" }}>
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.85 }}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-            {Math.floor((video.id || "0").charCodeAt(0) * 3.7) + 120} QUEUING
-          </div>
-
           {/* Duration */}
           <span style={{ position: "absolute", bottom: "10px", right: "10px", background: "rgba(0,0,0,0.75)", color: "#fff", padding: "3px 7px", borderRadius: "5px", fontSize: "11px", fontWeight: "700", display: "flex", alignItems: "center", gap: "4px" }}>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.85 }}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
@@ -699,22 +690,14 @@ export default function Dashboard({
             <div className="hud-progress-bar-hud-fill" style={{ width: selectedVideo?.id === video.id ? "100%" : "30%" }}></div>
           </div>
         </div>
-
-        {/* Card Info */}
-        <div style={{ padding: "16px", flex: 1, display: "flex", flexDirection: "column" }}>
-          {/* Tags */}
-          <div style={{ display: "flex", gap: "6px", marginBottom: "8px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "9px", fontWeight: "800", color: catStyle.color, background: catStyle.bg, padding: "2px 6px", borderRadius: "4px", textTransform: "uppercase", border: `1px solid ${catStyle.color}25` }}>{category}</span>
-            <span style={{ fontSize: "9px", fontWeight: "800", color: "#4338ca", background: "#e0e7ff", padding: "2px 6px", borderRadius: "4px", textTransform: "uppercase", border: "1px solid rgba(67, 56, 202, 0.15)" }}>TRENDING</span>
+        <div className="arena-video-details">
+          <span className="arena-channel-avatar" aria-hidden="true">
+            {(video.channel || "K").trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="arena-video-copy">
+            <h4>{video.title}</h4>
+            <p>{video.channel || "Kaevrix creator"}</p>
           </div>
-
-          <h4 style={{ fontSize: "14.5px", fontWeight: "800", color: "var(--text-light)", marginBottom: "6px", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: "1.35", fontFamily: "var(--font-outfit)" }}>
-            {video.title}
-          </h4>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "auto", display: "flex", alignItems: "center", gap: "4px", fontWeight: "600", textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.2px" }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}><rect x="2" y="2" width="20" height="8" rx="2" ry="2" /><rect x="2" y="14" width="20" height="8" rx="2" ry="2" /><line x1="6" y1="6" x2="6.01" y2="6" /><line x1="6" y1="18" x2="6.01" y2="18" /></svg>
-            {video.channel}
-          </p>
         </div>
       </>
     );
@@ -738,8 +721,8 @@ export default function Dashboard({
   const renderSidebarIcon = (id, locked, isActive) => {
     const strokeColor = locked ? "var(--text-muted)" : (isActive ? sidebarAccentColor : "currentColor");
     const common = {
-      width: 17,
-      height: 17,
+      width: isProfile ? 20 : 22,
+      height: isProfile ? 20 : 22,
       viewBox: "0 0 24 24",
       fill: "none",
       stroke: strokeColor,
@@ -826,12 +809,12 @@ export default function Dashboard({
   };
 
   return (
-    <div className="dashboard-wrapper" style={isProfile ? { paddingTop: "32px" } : undefined}>
+    <div className="dashboard-wrapper" style={isProfile ? { paddingTop: "32px" } : { width: "100vw", maxWidth: "none", marginLeft: "calc(50% - 50vw)", paddingLeft: 0, paddingRight: 0 }}>
 
       {/* Sidebar Navigation */}
       <div
         className={`dashboard-sidebar ${isProfile ? "dark-theme" : ""}`}
-        style={isProfile ? { width: "252px", top: "14px", gap: "14px" } : undefined}
+        style={isProfile ? { width: "252px", top: "14px", gap: "14px" } : { width: isNavCollapsed ? "72px" : "220px", minHeight: "calc(100vh - 100px)", transition: "width 180ms ease" }}
       >
         {isProfile && (
           <div
@@ -862,11 +845,12 @@ export default function Dashboard({
             </span>
           </div>
         )}
-        <div style={isProfile ? { paddingTop: "8px" } : undefined}>
-          <div style={{ marginBottom: isProfile ? "12px" : "8px", padding: "0 12px" }} className="dashboard-sidebar-title">
-            <span style={{ fontSize: "10px", fontWeight: "800", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "2px", fontFamily: "var(--font-gamer)" }}>NAVIGATION</span>
+        <div style={isProfile ? { paddingTop: "8px" } : { display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ marginBottom: isProfile ? "12px" : "8px", padding: isNavCollapsed ? "0 8px" : "0 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }} className="dashboard-sidebar-title">
+            {!isNavCollapsed && <span style={{ fontSize: "10px", fontWeight: "800", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "2px", fontFamily: "var(--font-gamer)" }}>NAVIGATION</span>}
+            {!isProfile && <button type="button" aria-label={isNavCollapsed ? "Expand navigation" : "Collapse navigation"} title={isNavCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setIsNavCollapsed(v => !v)} style={{ float: "right", border: 0, background: "transparent", color: "var(--text-muted)", cursor: "pointer", fontSize: "18px" }}>{isNavCollapsed ? "›" : "‹"}</button>}
           </div>
-          <div className="dashboard-sidebar-nav" style={isProfile ? { gap: "8px" } : undefined}>
+          <div className="dashboard-sidebar-nav" style={isProfile ? { gap: "8px" } : { gap: "4px" }}>
             {navItems.map(item => {
               const locked = isTabLocked(item.id);
               const isActive = activeTab === item.id;
@@ -874,31 +858,46 @@ export default function Dashboard({
                 <button
                   key={item.id}
                   onClick={() => handleTabChange(item.id)}
-                  className={`hud-nav-btn ${!isProfile && isActive ? "hud-nav-btn-active" : ""}`}
+                  className="hud-nav-btn"
                   style={{ 
                     width: "100%",
-                    ...(isProfile ? {
-                      padding: "11px 12px",
-                      fontSize: "15px",
-                      gap: "12px",
+                    ...({
+                      padding: isNavCollapsed ? "12px 0" : "12px 16px",
+                      minHeight: isNavCollapsed ? "48px" : "50px",
+                      fontSize: "16px",
+                      gap: "16px",
+                      justifyContent: isNavCollapsed ? "center" : "flex-start",
                       borderRadius: "0 8px 8px 0",
                       borderLeft: isActive ? `2px solid ${sidebarAccentColor}` : "2px solid transparent",
                       background: isActive ? `linear-gradient(90deg, ${sidebarAccentColor}18, transparent)` : "transparent",
                       color: isActive ? "#ffffff" : "var(--text-muted)",
                       fontWeight: isActive ? "800" : "600",
-                    } : {}),
+                    }),
                     ...(locked ? { opacity: 0.45, filter: "grayscale(0.5)" } : {})
                   }}
                 >
-                  {isProfile
-                    ? renderSidebarIcon(item.id, locked, isActive)
-                    : <span style={{ fontSize: "15px" }}>{locked ? "🔒" : item.icon}</span>
-                  }
-                  <span style={{ fontFamily: "var(--font-outfit)", letterSpacing: isProfile ? "0.2px" : undefined }}>{item.label}</span>
+                  {renderSidebarIcon(item.id, locked, isActive)}
+                  {!isNavCollapsed && <span style={{ fontFamily: "var(--font-outfit)", letterSpacing: "0.2px" }}>{item.label}</span>}
                 </button>
               );
             })}
           </div>
+          {!isProfile && (
+            <div style={{ marginTop: "auto", padding: isNavCollapsed ? "12px 8px" : "12px 10px", position: "relative" }}>
+              {showSidebarAccountMenu && (
+                <button type="button" onClick={() => handleLogout?.()} style={{ position: "absolute", left: isNavCollapsed ? "76px" : "12px", bottom: "calc(100% - 8px)", width: "180px", padding: "12px 14px", textAlign: "left", color: "#ef4444", background: "#171318", border: "1px solid rgba(239,68,68,.25)", borderRadius: "10px", cursor: "pointer", zIndex: 20 }}>
+                  🚪 &nbsp; Sign Out
+                </button>
+              )}
+              <button type="button" aria-label="Account options" aria-expanded={showSidebarAccountMenu} onClick={() => setShowSidebarAccountMenu(value => !value)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: isNavCollapsed ? "center" : "flex-start", gap: "10px", padding: "6px 10px 6px 6px", color: "var(--text-light)", background: "transparent", border: 0, borderRadius: 0, cursor: "pointer", textAlign: "left" }}>
+                <span style={{ width: "42px", height: "42px", flex: "0 0 42px", borderRadius: "50%", overflow: "hidden", display: "block" }}><UserAvatar user={avatar} username={username} size="100%" /></span>
+                {!isNavCollapsed && <span style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                  <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "14px" }}>{username}</strong>
+                  <span style={{ color: "#ff8a00", fontSize: "12px", fontWeight: 700 }}>LVL {level} <span style={{ color: "#aab1bd", fontWeight: 400 }}>({xp % 200}/200)</span></span>
+                </span>}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1042,41 +1041,6 @@ export default function Dashboard({
               </div>
             ) : (
               <>
-                {/* Premium Topic Header */}
-                {!searchQuery && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginBottom: "24px" }}>
-                    <div>
-                      <div style={{ fontSize: "9px", fontWeight: "800", color: "var(--text-muted)", letterSpacing: "2.5px", fontFamily: "var(--font-gamer)", textTransform: "uppercase", marginBottom: "2px" }}>
-                        {topic ? "ACTIVE PATHWAY" : "CLASS ONBOARDING"}
-                      </div>
-                      <h1 style={{ 
-                        fontSize: "26px", 
-                        fontWeight: "900", 
-                        margin: 0, 
-                        color: "var(--text-light)",
-                        lineHeight: "1.2",
-                        fontFamily: "var(--font-outfit)",
-                        letterSpacing: "-0.5px",
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis"
-                      }}>
-                        {topic ? (topic.length > 60 ? topic.substring(0, 60) + "..." : topic) : "TRAINING ARENA"}
-                      </h1>
-                    </div>
-                    {topic && activeSubtopicObj && (
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
-                        <span className="hud-tag hud-tag-green" style={{ fontSize: "10px", fontWeight: "800", padding: "4px 10px", borderRadius: "6px" }}>
-                          <span className="hud-pulse-dot" />
-                          TARGET DIRECTIVE // {activeSubtopicObj.subtopic}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
             {/* Search Results Header */}
             {searchQuery && (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
@@ -1104,7 +1068,7 @@ export default function Dashboard({
               />
             ) : searchQuery ? (
               // Search results mode
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px" }}>
+              <div className="arena-video-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${isQuestCollapsed ? 3 : 2}, minmax(0, 1fr))`, gap: "20px" }}>
                 {(searchResults || []).map((video, idx) => (
                   <div
                     key={`search-vid-${video.id || idx}-${idx}`}
@@ -1121,43 +1085,26 @@ export default function Dashboard({
               <div style={{ display: "flex", flexDirection: "column", gap: "36px" }}>
                 {/* 1. Active Mission (Recommended) */}
                 <div>
-                  <div className="hud-feed-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div className="hud-feed-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                       <div className="hud-feed-header-line" />
                       <h3 className="hud-feed-title" style={{ fontSize: "14px", fontWeight: "800", color: "var(--text-muted)", letterSpacing: "0.5px", margin: 0 }}>
                         RECOMMENDED FOR TODAY
                       </h3>
                     </div>
-                    {allTodayVideos.length > 4 && (
-                      <button
-                        onClick={() => {
-                          sound.playClockTick();
-                          setTodayCycleIndex(prev => (prev + 4) % allTodayVideos.length);
-                        }}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "var(--neon-orange)",
-                          fontSize: "12px",
-                          fontWeight: "800",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "4px 8px",
-                          borderRadius: "4px",
-                          transition: "all 0.2s"
-                        }}
-                        onMouseOver={e => e.currentTarget.style.filter = "brightness(1.2)"}
-                        onMouseOut={e => e.currentTarget.style.filter = "none"}
-                      >
-                        🔄 Cycle Recommendations
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-label={isQuestCollapsed ? "Expand Daily Quest Matrix" : "Collapse Daily Quest Matrix"}
+                      title={isQuestCollapsed ? "Expand quest matrix" : "Collapse quest matrix"}
+                      onClick={() => setIsQuestCollapsed(value => !value)}
+                      style={{ border: 0, background: "transparent", color: "#ff6a00", cursor: "pointer", fontSize: "20px", padding: "4px 10px", lineHeight: 1 }}
+                    >
+                      {isQuestCollapsed ? "‹" : "›"}
+                    </button>
                   </div>
                   
                   {todayVideos.length > 0 ? (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px" }}>
+                    <div className="arena-video-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${isQuestCollapsed ? 3 : 2}, minmax(0, 1fr))`, gap: "20px" }}>
                       {todayVideos.map((video, idx) => (
                         <div
                           key={`today-vid-${video.id || idx}-${idx}`}
@@ -1186,7 +1133,7 @@ export default function Dashboard({
                   </div>
 
                   {personalizedFeed.length > 0 ? (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px" }}>
+                    <div className="arena-video-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${isQuestCollapsed ? 3 : 2}, minmax(0, 1fr))`, gap: "20px" }}>
                       {personalizedFeed.map((video, idx) => (
                         <div
                           key={`feed-vid-${video.id || idx}-${idx}`}
@@ -1207,7 +1154,7 @@ export default function Dashboard({
               </div>
             ) : (
               // Curated Fallbacks
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px" }}>
+              <div className="arena-video-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${isQuestCollapsed ? 3 : 2}, minmax(0, 1fr))`, gap: "20px" }}>
                 {(curatedVideos || []).map((video, idx) => (
                   <div
                     key={`curated-vid-${video.id || idx}-${idx}`}
@@ -1457,14 +1404,15 @@ export default function Dashboard({
 
       {/* Right Sidebar: Pathfinder To-Do List */}
       {activeTab === "duels" && (
-        <div style={{ width: "280px", display: "flex", flexDirection: "column", gap: "16px", flexShrink: 0, position: "sticky", top: "20px" }}>
-          <div className="hud-panel" style={{ padding: "20px", display: "flex", flexDirection: "column" }}>
+          <div style={{ width: isQuestCollapsed ? 0 : "280px", marginLeft: isQuestCollapsed ? "-48px" : 0, display: "flex", flexDirection: "column", gap: "16px", flexShrink: 0, position: "sticky", top: "20px", transition: "width 180ms ease, margin 180ms ease", zIndex: 3 }}>
+          <div className="hud-panel" style={{ width: isQuestCollapsed ? "48px" : "280px", boxSizing: "border-box", padding: isQuestCollapsed ? "12px 8px" : "20px", display: "flex", flexDirection: "column" }}>
             
             {/* Header */}
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px", borderBottom: "1.5px solid rgba(255, 106, 0, 0.15)", paddingBottom: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: isQuestCollapsed ? 0 : "16px", borderBottom: isQuestCollapsed ? 0 : "1.5px solid rgba(255, 106, 0, 0.15)", paddingBottom: isQuestCollapsed ? 0 : "10px", justifyContent: isQuestCollapsed ? "center" : "flex-start" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff6a00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              <span style={{ fontSize: "11px", fontWeight: "800", color: "#ff6a00", textTransform: "uppercase", letterSpacing: "1.5px", fontFamily: "var(--font-gamer)" }}>DAILY QUEST MATRIX</span>
+              {!isQuestCollapsed && <span style={{ flex: 1, fontSize: "11px", fontWeight: "800", color: "#ff6a00", textTransform: "uppercase", letterSpacing: "1.5px", fontFamily: "var(--font-gamer)" }}>DAILY QUEST MATRIX</span>}
             </div>
+            {!isQuestCollapsed && <>
             
             {/* Daily Quota Tracking Block */}
             {schedule && (
@@ -1593,6 +1541,7 @@ export default function Dashboard({
                 </div>
               )}
             </div>
+            </>}
           </div>
         </div>
       )}
