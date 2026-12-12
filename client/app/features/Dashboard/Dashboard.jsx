@@ -814,7 +814,7 @@ export default function Dashboard({
       {/* Sidebar Navigation */}
       <div
         className={`dashboard-sidebar ${isProfile ? "dark-theme" : ""}`}
-        style={isProfile ? { width: "252px", top: "14px", gap: "14px" } : { width: isNavCollapsed ? "72px" : "220px", minHeight: "calc(100vh - 100px)", transition: "width 180ms ease" }}
+        style={isProfile ? { width: "252px", top: "14px", gap: "14px" } : { width: isNavCollapsed ? "72px" : "220px", top: "76px", height: "calc(100vh - 76px)", minHeight: "calc(100vh - 100px)", transition: "width 180ms ease" }}
       >
         {isProfile && (
           <div
@@ -883,7 +883,7 @@ export default function Dashboard({
             })}
           </div>
           {!isProfile && (
-            <div style={{ marginTop: "auto", padding: isNavCollapsed ? "12px 8px" : "12px 10px", position: "relative" }}>
+            <div style={{ position: "fixed", left: 0, bottom: 0, width: isNavCollapsed ? "72px" : "220px", boxSizing: "border-box", padding: isNavCollapsed ? "12px 8px 0" : "12px 10px 0", zIndex: 101 }}>
               {showSidebarAccountMenu && (
                 <button type="button" onClick={() => handleLogout?.()} style={{ position: "absolute", left: isNavCollapsed ? "76px" : "12px", bottom: "calc(100% - 8px)", width: "180px", padding: "12px 14px", textAlign: "left", color: "#ef4444", background: "#171318", border: "1px solid rgba(239,68,68,.25)", borderRadius: "10px", cursor: "pointer", zIndex: 20 }}>
                   🚪 &nbsp; Sign Out

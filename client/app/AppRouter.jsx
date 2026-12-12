@@ -86,6 +86,14 @@ export default function AppRouter(props) {
     return localStorage.getItem("kaevrix_stop_cinematic") === "true";
   });
   const [profileAccentColor, setProfileAccentColor] = React.useState("var(--neon-orange)");
+  const [isArenaScrolled, setIsArenaScrolled] = React.useState(false);
+
+  React.useEffect(() => {
+    const updateScrollState = () => setIsArenaScrolled(window.scrollY > 8);
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollState);
+  }, []);
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
@@ -359,7 +367,7 @@ export default function AppRouter(props) {
   // Header display
   const headerComponent = (
     <header 
-      className={`app-header ${isMobileSearchActive ? "mobile-search-active" : ""}`} 
+      className={`app-header ${isMobileSearchActive ? "mobile-search-active" : ""} ${isArenaScrolled ? "arena-scrolled" : ""}`}
       style={{ 
         height: isMobileSearchActive ? "56px" : "60px", 
         padding: isMobileSearchActive ? "8px 12px" : "8px clamp(16px, 4vw, 24px)", 
