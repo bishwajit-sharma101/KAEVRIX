@@ -77,6 +77,8 @@ export default function Dashboard({
   setShowSchedulerSettings,
   showSystemSettings,
   setShowSystemSettings,
+  stopCinematic = false,
+  setStopCinematic,
   profileAccentColor,
   setProfileAccentColor,
   featureGates,
@@ -922,8 +924,10 @@ export default function Dashboard({
             socket={socket}
             showSystemSettings={showSystemSettings}
             setShowSystemSettings={setShowSystemSettings}
+            stopCinematic={stopCinematic}
+            setStopCinematic={setStopCinematic}
             setProfileAccentColor={setProfileAccentColor}
-            cinematicIntro={true}
+            cinematicIntro={!stopCinematic}
           />
         )}
 

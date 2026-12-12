@@ -31,6 +31,8 @@ export default function ProfilePanel({
   setMusicProfile,
   showSystemSettings,
   setShowSystemSettings,
+  stopCinematic = false,
+  setStopCinematic,
   cinematicIntro = false
 }) {
   const profileAccentColor = "#a855f7"; // premium neon purple/violet
@@ -57,22 +59,26 @@ export default function ProfilePanel({
   const [cropPos, setCropPos] = useState({ x: 50, y: 50, zoom: 1 });
   const dragRef = useRef(null);
   const bannerRef = useRef(null);
+  const bannerVideoRef = useRef(null);
   const [bannerAspect, setBannerAspect] = useState(3.8);
   const [bannerVideoEnded, setBannerVideoEnded] = useState(false);
   const [bannerEditSlot, setBannerEditSlot] = useState("pic"); // "pic" | "video"
   const [draftBannerPic, setDraftBannerPic] = useState({ src: "", file: null, pos: { x: 50, y: 50, zoom: 1 } });
   const [draftBannerVideo, setDraftBannerVideo] = useState({ src: "", file: null, pos: { x: 50, y: 50, zoom: 1 } });
   const [introPhase, setIntroPhase] = useState(cinematicIntro ? "banner" : "done");
+  const [bannerVideoReadyToPlay, setBannerVideoReadyToPlay] = useState(!cinematicIntro);
   const [isBannerMuted, setIsBannerMuted] = useState(false);
   const [shrinkRect, setShrinkRect] = useState(null);
 
   useEffect(() => {
     if (!cinematicIntro) {
       setIntroPhase("done");
+      setBannerVideoReadyToPlay(true);
       setShrinkRect(null);
       return;
     }
     setIntroPhase("banner");
+    setBannerVideoReadyToPlay(false);
     setBannerVideoEnded(false);
     setShrinkRect(null);
     setIsBannerMuted(false);
@@ -90,10 +96,15 @@ export default function ProfilePanel({
 
   useEffect(() => {
     if (!cinematicIntro || loading) return;
-    const tShrink = setTimeout(startBoxShrink, 10000);
-    const tAvatar = setTimeout(() => setIntroPhase("avatar"), 11300);
-    const tDone = setTimeout(() => setIntroPhase("done"), 11850);
+    const tPlay = setTimeout(() => {
+      setBannerVideoReadyToPlay(true);
+      bannerVideoRef.current?.play().catch(() => {});
+    }, 1400);
+    const tShrink = setTimeout(startBoxShrink, 11400);
+    const tAvatar = setTimeout(() => setIntroPhase("avatar"), 12700);
+    const tDone = setTimeout(() => setIntroPhase("done"), 13250);
     return () => {
+      clearTimeout(tPlay);
       clearTimeout(tShrink);
       clearTimeout(tAvatar);
       clearTimeout(tDone);
@@ -102,6 +113,8 @@ export default function ProfilePanel({
 
   const skipCinematicIntro = () => {
     if (introPhase !== "banner") return;
+    setBannerVideoReadyToPlay(true);
+    bannerVideoRef.current?.play().catch(() => {});
     startBoxShrink();
     setTimeout(() => setIntroPhase("avatar"), 1300);
     setTimeout(() => setIntroPhase("done"), 1850);
@@ -942,16 +955,16 @@ export default function ProfilePanel({
   const resolvedBannerUrl = bannerVideoUrl
     ? avatarService.resolveMediaUrl(bannerVideoUrl)
     : (isLegacyBannerVideo ? avatarService.resolveMediaUrl(bannerUrl) : "");
-  const isBannerVideo = Boolean(resolvedBannerUrl);
+  const isBannerVideo = Boolean(resolvedBannerUrl) && !(stopCinematic && !cinematicIntro && hasBannerPic);
   const hasBothBannerMedia = isBannerVideo && hasBannerPic;
   const bannerPosParsed = parsePosString(profile?.cosmetics?.bannerPosition);
   const bannerVideoPosParsed = parsePosString(bannerVideoUrl ? profile?.cosmetics?.bannerVideoPosition : profile?.cosmetics?.bannerPosition);
   const bannerBackground = bannerUrl === "none"
     ? "transparent"
-    : hasBannerPic
-      ? `url(${resolvedBannerPicUrl}) ${bannerPosParsed.x}% ${bannerPosParsed.y}%/cover no-repeat`
-      : isBannerVideo
-        ? "#0b0a09"
+    : (isBannerVideo && !bannerVideoEnded)
+      ? "#050507"
+      : hasBannerPic
+        ? `url(${resolvedBannerPicUrl}) ${bannerPosParsed.x}% ${bannerPosParsed.y}%/cover no-repeat`
         : "linear-gradient(135deg, rgba(255,106,0,0.8) 0%, rgba(255,59,48,0.4) 100%)";
   const getRootStyle = () => {
     return { 
@@ -1042,15 +1055,18 @@ export default function ProfilePanel({
                 objectPosition: `${bannerPosParsed.x}% ${bannerPosParsed.y}%`,
                 transform: bannerPosParsed.zoom !== 1 ? `scale(${bannerPosParsed.zoom})` : undefined,
                 transformOrigin: `${bannerPosParsed.x}% ${bannerPosParsed.y}%`,
+                opacity: !isBannerVideo || bannerVideoEnded ? 1 : 0,
+                transition: "opacity 0.6s ease",
                 zIndex: 0,
               }}
             />
           )}
           {isBannerVideo && (
             <video
+              ref={bannerVideoRef}
               key={`${resolvedBannerUrl}-${hasBothBannerMedia}`}
               src={resolvedBannerUrl}
-              autoPlay
+              autoPlay={!cinematicIntro}
               loop={!hasBothBannerMedia}
               muted={!cinematicIntro || isBannerMuted || (hasBothBannerMedia && bannerVideoEnded)}
               playsInline
@@ -1068,8 +1084,8 @@ export default function ProfilePanel({
                 objectPosition: `${bannerVideoPosParsed.x}% ${bannerVideoPosParsed.y}%`,
                 transform: bannerVideoPosParsed.zoom !== 1 ? `scale(${bannerVideoPosParsed.zoom})` : undefined,
                 transformOrigin: `${bannerVideoPosParsed.x}% ${bannerVideoPosParsed.y}%`,
-                opacity: hasBothBannerMedia && bannerVideoEnded ? 0 : 1,
-                transition: "opacity 0.85s ease",
+                opacity: (cinematicIntro && !bannerVideoReadyToPlay) || (hasBothBannerMedia && bannerVideoEnded) ? 0 : 1,
+                transition: "opacity 0.65s ease",
                 pointerEvents: hasBothBannerMedia && bannerVideoEnded ? "none" : "auto",
                 zIndex: 1
               }}
@@ -1711,6 +1727,31 @@ export default function ProfilePanel({
                 >
                   <span>🎨</span>
                   <span>CYCLE</span>
+                </button>
+              </div>
+
+              {/* Stop Cinematic Intro */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <span style={{ fontSize: "13px", fontWeight: "700", color: "var(--text-light)" }}>Stop Cinematic</span>
+                  <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Skip intro & show banner pic</span>
+                </div>
+                <button 
+                  type="button"
+                  onClick={() => { sound.playClockTick(); setStopCinematic?.(prev => !prev); }}
+                  style={{ 
+                    padding: "8px 16px", borderRadius: "20px",
+                    border: `1.5px solid ${stopCinematic ? profileAccentColor : "var(--glass-border)"}`,
+                    background: stopCinematic ? profileAccentBg : "rgba(255,255,255,0.03)",
+                    color: "var(--text-light)", fontSize: "12px", 
+                    fontWeight: "800", cursor: "pointer", display: "flex", gap: "8px", alignItems: "center",
+                    fontFamily: "var(--font-gamer)", transition: "all 0.2s"
+                  }}
+                  onMouseOver={e => e.currentTarget.style.borderColor = profileAccentColor}
+                  onMouseOut={e => e.currentTarget.style.borderColor = stopCinematic ? profileAccentColor : "var(--glass-border)"}
+                >
+                  <span>{stopCinematic ? "⏹️" : "🎬"}</span>
+                  <span>{stopCinematic ? "ON" : "OFF"}</span>
                 </button>
               </div>
 

@@ -325,7 +325,6 @@ export default function WelcomeScreen({
         throw new Error(data.error || "Login failed");
       }
       
-      sound.playMatchFound();
       onAuthSuccess(data.user, data.token);
     } catch (err) {
       setLoginError(err.message);

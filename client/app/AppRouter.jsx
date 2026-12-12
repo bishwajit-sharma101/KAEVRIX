@@ -17,6 +17,7 @@ import ModeSelection from "./features/GameArena/ModeSelection";
 import CommandCenter from "./features/Admin/CommandCenter";
 import PracticeSheetPage from "./features/Roadmap/PracticeSheetPage";
 import UserAvatar from "./components/common/UserAvatar";
+import { avatarService } from "./utils/avatar";
 import { useTheme, useAudio, useAuth } from "./context";
 import { isTabFeatureLocked, getBottomBarTabs, getDrawerTabs } from "./config/tabsConfig";
 
@@ -80,7 +81,17 @@ export default function AppRouter(props) {
   const [searchHistory, setSearchHistory] = React.useState([]);
   const [showMoreMenu, setShowMoreMenu] = React.useState(false);
   const [showSystemSettings, setShowSystemSettings] = React.useState(false);
+  const [stopCinematic, setStopCinematic] = React.useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("kaevrix_stop_cinematic") === "true";
+  });
   const [profileAccentColor, setProfileAccentColor] = React.useState("var(--neon-orange)");
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("kaevrix_stop_cinematic", String(stopCinematic));
+    }
+  }, [stopCinematic]);
 
   // Feature gates
   const [featureGates, setFeatureGates] = React.useState({});
@@ -189,6 +200,22 @@ export default function AppRouter(props) {
           if (user.showDailyAnnouncement) {
             setJourneyDay(user.showDailyAnnouncement);
             setShowDailyModal(true);
+          }
+          const stopCin = localStorage.getItem("kaevrix_stop_cinematic") === "true";
+          const hasBannerVideo = Boolean(user?.cosmetics?.bannerVideo || avatarService.isVideoAvatar(user?.cosmetics?.banner));
+          if (hasBannerVideo && !stopCin) {
+            sessionStorage.setItem("kaevrix_current_tab", "profile");
+            setActiveTab("profile");
+          } else if (!user?.cosmetics && !stopCin && user?.username) {
+            fetch(`${BACKEND_URL || ""}/api/profile/${encodeURIComponent(user.username)}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((prof) => {
+                if (prof?.cosmetics?.bannerVideo || avatarService.isVideoAvatar(prof?.cosmetics?.banner)) {
+                  sessionStorage.setItem("kaevrix_current_tab", "profile");
+                  setActiveTab("profile");
+                }
+              })
+              .catch(() => {});
           }
           setIsRegistered(true);
           initializeSocketAndRegister(user.username, user.avatar, user.selectedClass);
@@ -893,6 +920,8 @@ export default function AppRouter(props) {
           setShowSchedulerSettings={setShowSchedulerSettings}
           showSystemSettings={showSystemSettings}
           setShowSystemSettings={setShowSystemSettings}
+          stopCinematic={stopCinematic}
+          setStopCinematic={setStopCinematic}
           featureGates={featureGates}
           isTabLocked={isTabLocked}
           handleGatedTabChange={handleGatedTabChange}
