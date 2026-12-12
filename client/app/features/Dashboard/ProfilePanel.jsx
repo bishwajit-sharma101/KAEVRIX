@@ -851,7 +851,6 @@ export default function ProfilePanel({
       setPendingMediaFile(null);
       setMediaModalTarget(null);
       sound.playCorrect();
-      fetchProfile();
     } catch (err) {
       console.error(err);
       setMediaError(err.message || "Network error while saving.");
@@ -925,15 +924,21 @@ export default function ProfilePanel({
   };
 
   const handleCropPointerMove = (e) => {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
     const sensitivity = 0.35;
-    setCropPos(prev => ({
-      ...prev,
-      x: Math.min(100, Math.max(0, dragRef.current.origX - dx * sensitivity)),
-      y: Math.min(100, Math.max(0, dragRef.current.origY - dy * sensitivity)),
-    }));
+    const x = Math.min(100, Math.max(0, drag.origX - dx * sensitivity));
+    const y = Math.min(100, Math.max(0, drag.origY - dy * sensitivity));
+    setCropPos(prev => ({ ...prev, x, y }));
+    if (mediaModalTarget === "banner") {
+      if (bannerEditSlot === "pic") {
+        setDraftBannerPic(prev => ({ ...prev, pos: { ...prev.pos, x, y } }));
+      } else {
+        setDraftBannerVideo(prev => ({ ...prev, pos: { ...prev.pos, x, y } }));
+      }
+    }
   };
 
   const handleCropPointerUp = () => {
@@ -1005,7 +1010,10 @@ export default function ProfilePanel({
         onMouseEnter={() => setIsBannerHovered(true)}
         onMouseLeave={() => setIsBannerHovered(false)}
         style={{
-          width: "100%", height: cinematicIntro ? "clamp(420px, 60vh, 600px)" : "clamp(400px, 55vh, 560px)",
+          width: "100%",
+          height: cinematicIntro ? "clamp(420px, 60vh, 600px)" : "auto",
+          aspectRatio: cinematicIntro ? undefined : "3.15 / 1",
+          maxHeight: cinematicIntro ? undefined : "560px",
           background: "transparent",
           position: "relative",
           borderBottom: "1px solid rgba(255,255,255,0.1)",
@@ -1043,6 +1051,7 @@ export default function ProfilePanel({
         >
           {hasBannerPic && (
             <img
+              key={`${resolvedBannerPicUrl}-${profile?.cosmetics?.bannerPosition || "default"}`}
               src={resolvedBannerPicUrl}
               alt="Profile banner"
               draggable={false}
@@ -1064,7 +1073,7 @@ export default function ProfilePanel({
           {isBannerVideo && (
             <video
               ref={bannerVideoRef}
-              key={`${resolvedBannerUrl}-${hasBothBannerMedia}`}
+              key={`${resolvedBannerUrl}-${hasBothBannerMedia}-${profile?.cosmetics?.bannerVideoPosition || "default"}`}
               src={resolvedBannerUrl}
               autoPlay={!cinematicIntro}
               loop={!hasBothBannerMedia}

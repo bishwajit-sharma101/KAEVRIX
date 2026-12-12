@@ -809,7 +809,7 @@ export default function Dashboard({
   };
 
   return (
-    <div className="dashboard-wrapper" style={{ width: "100vw", maxWidth: "none", marginLeft: "calc(50% - 50vw)", paddingTop: isProfile ? "10px" : undefined, paddingLeft: 0, paddingRight: 0 }}>
+    <div className="dashboard-wrapper" style={{ width: "100vw", maxWidth: "none", marginLeft: "calc(50% - 50vw)", paddingTop: isProfile ? "10px" : undefined, paddingLeft: 0, paddingRight: isProfile || !isQuestCollapsed ? 0 : "48px" }}>
 
       {/* Sidebar Navigation */}
       <div
