@@ -809,7 +809,7 @@ export default function Dashboard({
   };
 
   return (
-    <div className="dashboard-wrapper" style={isProfile ? { paddingTop: "32px" } : { width: "100vw", maxWidth: "none", marginLeft: "calc(50% - 50vw)", paddingLeft: 0, paddingRight: 0 }}>
+    <div className="dashboard-wrapper" style={{ width: "100vw", maxWidth: "none", marginLeft: "calc(50% - 50vw)", paddingTop: isProfile ? "10px" : undefined, paddingLeft: 0, paddingRight: 0 }}>
 
       {/* Sidebar Navigation */}
       <div
@@ -824,18 +824,18 @@ export default function Dashboard({
               display: "flex",
               alignItems: "center",
               gap: "10px",
-              padding: "0 0 8px 0",
-              marginTop: "-22px",
+              padding: "0 0 8px 12px",
+              marginTop: 0,
             }}
             title="Back to Arena"
           >
-            <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: "40px", height: "40px", objectFit: "contain", display: "block" }} />
+            <img src="/logo.png?v=2" alt="Kaevrix Logo" style={{ width: "32px", height: "32px", objectFit: "contain", display: "block" }} />
             <span
               className="logo-text profile-active"
               style={{
                 color: "var(--text-light)",
                 WebkitTextFillColor: "var(--text-light)",
-                fontSize: "20px",
+                fontSize: "18px",
                 fontWeight: "900",
                 letterSpacing: "1.5px",
                 textShadow: isDarkMode ? "0 0 12px rgba(255, 106, 0, 0.5)" : "none",
@@ -850,7 +850,7 @@ export default function Dashboard({
             {!isNavCollapsed && <span style={{ fontSize: "10px", fontWeight: "800", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "2px", fontFamily: "var(--font-gamer)" }}>NAVIGATION</span>}
             {!isProfile && <button type="button" aria-label={isNavCollapsed ? "Expand navigation" : "Collapse navigation"} title={isNavCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setIsNavCollapsed(v => !v)} style={{ float: "right", border: 0, background: "transparent", color: "var(--text-muted)", cursor: "pointer", fontSize: "18px" }}>{isNavCollapsed ? "›" : "‹"}</button>}
           </div>
-          <div className="dashboard-sidebar-nav" style={isProfile ? { gap: "8px" } : { gap: "4px" }}>
+          <div className="dashboard-sidebar-nav" style={{ gap: "8px" }}>
             {navItems.map(item => {
               const locked = isTabLocked(item.id);
               const isActive = activeTab === item.id;
@@ -862,10 +862,10 @@ export default function Dashboard({
                   style={{ 
                     width: "100%",
                     ...({
-                      padding: isNavCollapsed ? "12px 0" : "12px 16px",
+                      padding: isNavCollapsed ? "12px 0" : "11px 12px",
                       minHeight: isNavCollapsed ? "48px" : "50px",
-                      fontSize: "16px",
-                      gap: "16px",
+                      fontSize: "15px",
+                      gap: "12px",
                       justifyContent: isNavCollapsed ? "center" : "flex-start",
                       borderRadius: "0 8px 8px 0",
                       borderLeft: isActive ? `2px solid ${sidebarAccentColor}` : "2px solid transparent",
@@ -885,11 +885,22 @@ export default function Dashboard({
           {!isProfile && (
             <div style={{ position: "fixed", left: 0, bottom: 0, width: isNavCollapsed ? "72px" : "220px", boxSizing: "border-box", padding: isNavCollapsed ? "12px 8px 0" : "12px 10px 0", zIndex: 101 }}>
               {showSidebarAccountMenu && (
-                <button type="button" onClick={() => handleLogout?.()} style={{ position: "absolute", left: isNavCollapsed ? "76px" : "12px", bottom: "calc(100% - 8px)", width: "180px", padding: "12px 14px", textAlign: "left", color: "#ef4444", background: "#171318", border: "1px solid rgba(239,68,68,.25)", borderRadius: "10px", cursor: "pointer", zIndex: 20 }}>
-                  🚪 &nbsp; Sign Out
-                </button>
+                <div style={{ position: "absolute", left: isNavCollapsed ? "76px" : "12px", bottom: "calc(100% + 10px)", width: "240px", padding: "14px", background: "linear-gradient(145deg, #17191f, #0d0e12)", border: "1px solid rgba(255,106,0,.28)", borderRadius: "12px", boxShadow: "0 12px 36px rgba(0,0,0,.55), 0 0 22px rgba(255,106,0,.08)", zIndex: 20 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "11px", padding: "2px 2px 13px" }}>
+                    <span style={{ width: "44px", height: "44px", flex: "0 0 44px", borderRadius: "50%", overflow: "hidden", border: "1px solid rgba(255,106,0,.45)" }}><UserAvatar user={avatar} username={username} size="100%" /></span>
+                    <span style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
+                      <strong style={{ color: "#f4f5f7", fontSize: "14px" }}>{username}</strong>
+                      <span style={{ color: "#ff8a00", fontSize: "11px", fontFamily: "var(--font-gamer)" }}>LVL {level} ({xp % 200}/200 XP)</span>
+                    </span>
+                  </div>
+                  <div style={{ height: "1px", background: "linear-gradient(90deg, rgba(255,106,0,.5), rgba(255,255,255,.06))", marginBottom: "8px" }} />
+                  <button type="button" onClick={() => handleLogout?.()} style={{ width: "100%", display: "flex", alignItems: "center", gap: "10px", padding: "10px 8px", color: "#d7d9df", background: "transparent", border: 0, borderRadius: "7px", cursor: "pointer", textAlign: "left", fontFamily: "var(--font-gamer)", fontSize: "11px", fontWeight: 800, letterSpacing: "1px", textTransform: "uppercase" }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff8a00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               )}
-              <button type="button" aria-label="Account options" aria-expanded={showSidebarAccountMenu} onClick={() => setShowSidebarAccountMenu(value => !value)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: isNavCollapsed ? "center" : "flex-start", gap: "10px", padding: "6px 10px 6px 6px", color: "var(--text-light)", background: "transparent", border: 0, borderRadius: 0, cursor: "pointer", textAlign: "left" }}>
+              <button type="button" aria-label="Account options" aria-expanded={showSidebarAccountMenu} onClick={() => setShowSidebarAccountMenu(value => !value)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: isNavCollapsed ? "center" : "flex-start", gap: "10px", padding: "6px 10px 6px 6px", color: "var(--text-light)", background: "transparent", border: 0, cursor: "pointer", textAlign: "left" }}>
                 <span style={{ width: "42px", height: "42px", flex: "0 0 42px", borderRadius: "50%", overflow: "hidden", display: "block" }}><UserAvatar user={avatar} username={username} size="100%" /></span>
                 {!isNavCollapsed && <span style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
                   <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "14px" }}>{username}</strong>
@@ -1168,33 +1179,6 @@ export default function Dashboard({
               </div>
             )}
 
-            {/* Domain Leaderboards Strip */}
-            {!searchQuery && (
-              <div style={{ marginTop: "40px", background: "#ffffff", borderRadius: "20px", padding: "28px", border: "1px solid #e2e8f0", boxShadow: "0 4px 20px rgba(0,0,0,0.04)" }}>
-                <h3 style={{ fontSize: "18px", fontWeight: "800", color: "var(--text-light)", marginBottom: "20px", display: "flex", alignItems: "center", gap: "10px" }}>
-                  🏆 Top Duelists This Week
-                  <span style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>Updated every hour</span>
-                </h3>
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                  {(leaderboard || []).slice(0, 5).map((player, idx) => (
-                    <div key={player.username} style={{ display: "flex", alignItems: "center", gap: "14px", padding: "14px 18px", background: player.username?.toLowerCase() === username?.toLowerCase() ? "#fff7ed" : "#f8fafc", borderRadius: "12px", border: player.username?.toLowerCase() === username?.toLowerCase() ? "2px solid #ff6a00" : "1px solid #e2e8f0" }}>
-                      <span style={{ width: "28px", textAlign: "center", fontWeight: "900", fontSize: "18px", color: idx === 0 ? "#f59e0b" : idx === 1 ? "#94a3b8" : idx === 2 ? "#b45309" : "#cbd5e1" }}>#{idx + 1}</span>
-                      <div style={{ width: "38px", height: "38px", borderRadius: "50%", background: "linear-gradient(135deg, #ff6a00, #ffb300)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", overflow: "hidden" }}>
-                        <UserAvatar user={player} username={player.username} size="100%" />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: "700", fontSize: "15px", color: "var(--text-light)" }}>{player.username}</div>
-                        <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>{getRankTitle ? getRankTitle(player.level || 1) : "Rookie"}</div>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <div style={{ fontWeight: "800", color: "#ff6a00", fontSize: "15px" }}>LVL {player.level || 1}</div>
-                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{player.wins || 0}W / {player.losses || 0}L</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>

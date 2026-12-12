@@ -1005,7 +1005,7 @@ export default function ProfilePanel({
         onMouseEnter={() => setIsBannerHovered(true)}
         onMouseLeave={() => setIsBannerHovered(false)}
         style={{
-          width: "100%", height: cinematicIntro ? "clamp(360px, 48vh, 480px)" : "clamp(320px, 44vh, 430px)",
+          width: "100%", height: cinematicIntro ? "clamp(420px, 60vh, 600px)" : "clamp(400px, 55vh, 560px)",
           background: "transparent",
           position: "relative",
           borderBottom: "1px solid rgba(255,255,255,0.1)",
@@ -1082,8 +1082,8 @@ export default function ProfilePanel({
                 height: "100%",
                 objectFit: "cover",
                 objectPosition: `${bannerVideoPosParsed.x}% ${bannerVideoPosParsed.y}%`,
-                transform: bannerVideoPosParsed.zoom !== 1 ? `scale(${bannerVideoPosParsed.zoom})` : undefined,
-                transformOrigin: `${bannerVideoPosParsed.x}% ${bannerVideoPosParsed.y}%`,
+                transform: undefined,
+                transformOrigin: "center",
                 opacity: (cinematicIntro && !bannerVideoReadyToPlay) || (hasBothBannerMedia && bannerVideoEnded) ? 0 : 1,
                 transition: "opacity 0.65s ease",
                 pointerEvents: hasBothBannerMedia && bannerVideoEnded ? "none" : "auto",
