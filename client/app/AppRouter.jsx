@@ -381,7 +381,11 @@ export default function AppRouter(props) {
           <button
             onClick={() => {
               sound.playClockTick();
-              clearSearch();
+              if (activeSearchQuery && window.history.state?.kaevrixSearch) {
+                window.history.back();
+              } else {
+                clearSearch();
+              }
               setIsMobileSearchActive(false);
             }}
             style={{ 

@@ -5,7 +5,9 @@ export default function CanvasRuneLoader({
   onExplodeComplete, 
   isDarkMode = true, 
   statusText = "Loading...", 
-  subtopic = "" 
+  subtopic = "",
+  showCenterStatus = true,
+  searchResultsSkeleton = false
 }) {
   const [progress, setProgress] = useState(0);
 
@@ -112,6 +114,7 @@ export default function CanvasRuneLoader({
         }
       `}</style>
 
+      {showCenterStatus && <>
       {/* Floating Centered Status HUD (No Container Box) */}
       <div style={{
         position: "absolute",
@@ -314,6 +317,7 @@ export default function CanvasRuneLoader({
           {statusText}
         </h3>
       </div>
+      </>}
 
       {/* Background Skeleton Content */}
       <div style={{ 
@@ -342,6 +346,34 @@ export default function CanvasRuneLoader({
               <div style={{ ...shimmerStyle, width: "100%", height: "52px" }} />
               <div style={{ ...shimmerStyle, width: "100%", height: "52px" }} />
             </div>
+          </div>
+        ) : searchResultsSkeleton ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0", width: "100%" }}>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="search-results-skeleton-row"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(220px, 34%) minmax(0, 1fr)",
+                  gap: "18px",
+                  alignItems: "start",
+                  padding: "10px 0 16px",
+                  marginBottom: "8px",
+                  borderBottom: "1px solid rgba(148,163,184,0.1)"
+                }}
+              >
+                <div style={{ ...shimmerStyle, width: "100%", aspectRatio: "16 / 9", borderRadius: "11px" }} />
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "14px", paddingTop: "4px" }}>
+                  <div style={{ ...shimmerStyle, width: "72%", height: "19px" }} />
+                  <div style={{ display: "flex", alignItems: "center", gap: "9px", width: "42%" }}>
+                    <div style={{ ...shimmerStyle, width: "30px", height: "30px", flex: "0 0 30px", borderRadius: "50%" }} />
+                    <div style={{ ...shimmerStyle, width: "100%", height: "13px" }} />
+                  </div>
+                  <div style={{ ...shimmerStyle, width: "28%", height: "11px", marginLeft: "39px" }} />
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           /* VIDEO GRID TEMPLATE SKELETON (YouTube Style, No outer borders/cards) */

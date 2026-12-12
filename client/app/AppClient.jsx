@@ -497,6 +497,13 @@ export default function App() {
   // Global Search
   const triggerSearch = async (query) => {
     if (!query.trim()) return;
+    if (typeof window !== "undefined" && !window.history.state?.kaevrixSearch) {
+      window.history.pushState(
+        { ...(window.history.state || {}), kaevrixSearch: true },
+        "",
+        window.location.href
+      );
+    }
     setIsSearching(true);
     setActiveSearchQuery(query.trim());
     trackTelemetry({
@@ -537,6 +544,20 @@ export default function App() {
       setSelectedVideo(curatedVideos[0]);
     }
   };
+
+  useEffect(() => {
+    const handleSearchBack = () => {
+      if (!activeSearchQuery) return;
+      setSearchQuery("");
+      setActiveSearchQuery("");
+      setSearchResults([]);
+      setIsSearching(false);
+      if (curatedVideos.length > 0) setSelectedVideo(curatedVideos[0]);
+    };
+
+    window.addEventListener("popstate", handleSearchBack);
+    return () => window.removeEventListener("popstate", handleSearchBack);
+  }, [activeSearchQuery, curatedVideos]);
 
   // Connect socket and register player
   const initializeSocketAndRegister = (name, av, cls) => {

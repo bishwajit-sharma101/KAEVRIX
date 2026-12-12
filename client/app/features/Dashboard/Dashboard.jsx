@@ -10,6 +10,16 @@ import { trackTelemetry, updateScrollDepth, incrementIdleTime, incrementPageDwel
 import { getSidebarTabs } from "../../config/tabsConfig";
 import UserAvatar from "../../components/common/UserAvatar";
 
+const formatVideoDuration = (value) => {
+  const seconds = Math.max(0, Math.floor(Number(value) || 300));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+    : `${minutes}:${String(remainder).padStart(2, "0")}`;
+};
+
 const TRENDING_TOPICS = [
   { icon: "⚡", label: "JavaScript", color: "#f59e0b", players: 1420 },
   { icon: "🐍", label: "Python", color: "#10b981", players: 983 },
@@ -101,7 +111,20 @@ export default function Dashboard({
   const [todayCycleIndex, setTodayCycleIndex] = useState(0);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [isQuestCollapsed, setIsQuestCollapsed] = useState(false);
+  const questCollapsedBeforeSearchRef = useRef(null);
   const [showSidebarAccountMenu, setShowSidebarAccountMenu] = useState(false);
+
+  useEffect(() => {
+    if (searchQuery) {
+      if (questCollapsedBeforeSearchRef.current === null) {
+        questCollapsedBeforeSearchRef.current = isQuestCollapsed;
+      }
+      setIsQuestCollapsed(true);
+    } else if (questCollapsedBeforeSearchRef.current !== null) {
+      setIsQuestCollapsed(questCollapsedBeforeSearchRef.current);
+      questCollapsedBeforeSearchRef.current = null;
+    }
+  }, [searchQuery, isQuestCollapsed]);
 
   const todayVideos = useMemo(() => {
     if (allTodayVideos.length === 0) return [];
@@ -1052,23 +1075,6 @@ export default function Dashboard({
               </div>
             ) : (
               <>
-            {/* Search Results Header */}
-            {searchQuery && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
-                <div>
-                  <h2 style={{ fontSize: "22px", fontWeight: "800", color: "var(--text-light)", marginBottom: "4px" }}>
-                    Results for "{searchQuery}"
-                  </h2>
-                  <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0 }}>
-                    {isSearching ? "Scanning the learning grid..." : `${searchResults?.length || 0} videos found`}
-                  </p>
-                </div>
-                <button onClick={() => onSearch && onSearch("")} style={{ padding: "8px 16px", borderRadius: "10px", border: "1px solid #e2e8f0", background: "#fff", color: "var(--text-muted)", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-                  ✕ Clear Search
-                </button>
-              </div>
-            )}
-
             {showRuneLoader ? (
               <CanvasRuneLoader
                 isExploding={isExploding}
@@ -1076,20 +1082,49 @@ export default function Dashboard({
                 isDarkMode={isDarkMode}
                 statusText="Entering the Arena"
                 subtopic={searchQuery}
+                showCenterStatus={!searchQuery}
+                searchResultsSkeleton={Boolean(searchQuery)}
               />
             ) : searchQuery ? (
-              // Search results mode
-              <div className="arena-video-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${isQuestCollapsed ? 3 : 2}, minmax(0, 1fr))`, gap: "20px" }}>
+              <div className="search-results-list">
                 {(searchResults || []).map((video, idx) => (
-                  <div
-                    key={`search-vid-${video.id || idx}-${idx}`}
-                    onClick={() => handleSelectVideo(video)}
-                    className={`hud-card ${selectedVideo?.id === video.id ? "hud-card-active" : ""}`}
-                    style={getVideoCardStyle(video)}
-                  >
-                    {renderVideoCardContent(video)}
-                  </div>
+                  <article className="search-result-row" key={`search-vid-${video.id || idx}-${idx}`}>
+                    <button
+                      type="button"
+                      className="search-result-thumbnail"
+                      onClick={() => handleSelectVideo(video)}
+                      aria-label={`Select video: ${video.title}`}
+                    >
+                      <img src={video.thumbnail} alt="" loading="lazy" />
+                      <span className="search-result-duration">
+                        {formatVideoDuration(video.duration)}
+                      </span>
+                      <span className="search-result-play" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                      </span>
+                    </button>
+                    <div className="search-result-copy">
+                      <button type="button" className="search-result-title" onClick={() => handleSelectVideo(video)}>
+                        {video.title}
+                      </button>
+                      <div className="search-result-channel">
+                        <span aria-hidden="true">{(video.channel || "K").trim().charAt(0).toUpperCase()}</span>
+                        <p>{video.channel || "Kaevrix creator"}</p>
+                      </div>
+                      <div className="search-result-meta">
+                        <span>YouTube</span><i aria-hidden="true" />
+                        <span>{formatVideoDuration(video.duration)}</span>
+                      </div>
+                    </div>
+                  </article>
                 ))}
+                {!isSearching && (!searchResults || searchResults.length === 0) && (
+                  <div className="search-results-empty">
+                    <span aria-hidden="true">⌕</span>
+                    <h3>No videos found</h3>
+                    <p>Try a shorter or different search phrase.</p>
+                  </div>
+                )}
               </div>
             ) : topic ? (
               // Split Feeds: Recommended for Today & Explore
@@ -1386,145 +1421,90 @@ export default function Dashboard({
 
       </div>
 
-      {/* Right Sidebar: Pathfinder To-Do List */}
-      {activeTab === "duels" && (
-          <div style={{ width: isQuestCollapsed ? 0 : "280px", marginLeft: isQuestCollapsed ? "-48px" : 0, display: "flex", flexDirection: "column", gap: "16px", flexShrink: 0, position: "sticky", top: "20px", transition: "width 180ms ease, margin 180ms ease", zIndex: 3 }}>
-          <div className="hud-panel" style={{ width: isQuestCollapsed ? "48px" : "280px", boxSizing: "border-box", padding: isQuestCollapsed ? "12px 8px" : "20px", display: "flex", flexDirection: "column" }}>
+      {/* Right Sidebar: Pathfinder quest giver */}
+      {activeTab === "duels" && !searchQuery && (
+          <div style={{ width: isQuestCollapsed ? 0 : "280px", marginLeft: isQuestCollapsed ? "-48px" : 0, display: "flex", flexDirection: "column", gap: "16px", flexShrink: 0, position: "sticky", top: "92px", transition: "width 180ms ease, margin 180ms ease", zIndex: 3 }}>
+          <div className={`hud-panel quest-giver-panel${isQuestCollapsed ? " quest-giver-panel-collapsed" : ""}`} style={{ width: isQuestCollapsed ? "48px" : "280px", boxSizing: "border-box", padding: isQuestCollapsed ? "12px 8px" : "18px", display: "flex", flexDirection: "column" }}>
             
-            {/* Header */}
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: isQuestCollapsed ? 0 : "16px", borderBottom: isQuestCollapsed ? 0 : "1.5px solid rgba(255, 106, 0, 0.15)", paddingBottom: isQuestCollapsed ? 0 : "10px", justifyContent: isQuestCollapsed ? "center" : "flex-start" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff6a00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              {!isQuestCollapsed && <span style={{ flex: 1, fontSize: "11px", fontWeight: "800", color: "#ff6a00", textTransform: "uppercase", letterSpacing: "1.5px", fontFamily: "var(--font-gamer)" }}>DAILY QUEST MATRIX</span>}
+            {/* Quest giver and active offer */}
+            <div className={`quest-giver-header${isQuestCollapsed ? " quest-giver-header-collapsed" : ""}`}>
+              <div className="quest-giver-portrait" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none">
+                  <path d="M10 40c1.5-8.2 6.2-12.3 14-12.3S36.5 31.8 38 40" fill="currentColor" opacity=".82" />
+                  <path d="M15 18.5c0-6 3.7-10 9-10s9 4 9 10v3.1c0 5.2-3.8 9.2-9 9.2s-9-4-9-9.2v-3.1Z" fill="currentColor" />
+                  <path d="m13 19 3-9 8-4 9 4 3 9-6-4-7 2-6-2-4 4Z" fill="#171820" />
+                  <path d="M7 41h34" stroke="#ffbc70" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+              {!isQuestCollapsed && <div className="quest-giver-heading-copy">
+                <span className="quest-giver-kicker">A DISPATCH FROM</span>
+                <strong>The Pathfinder</strong>
+                <small>Keeper of the learning trails</small>
+              </div>}
             </div>
             {!isQuestCollapsed && <>
-            
-            {/* Daily Quota Tracking Block */}
-            {schedule && (
-              <div style={{
-                background: "transparent",
-                border: "none",
-                borderRadius: "0px",
-                padding: "0px",
-                marginBottom: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px"
-              }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: "10px", fontWeight: "900", color: "var(--text-muted)", textTransform: "uppercase" }}>TODAY'S TARGET</span>
-                  <span style={{ fontSize: "12.5px", fontWeight: "900", color: "#ff6a00" }}>{completedToday} / {dailyTarget} Done</span>
-                </div>
-                <div style={{ height: "4px", background: "rgba(100,100,100,0.15)", borderRadius: "2px", overflow: "hidden" }}>
-                  <div style={{ 
-                    height: "100%", 
-                    width: `${dailyTarget > 0 ? Math.min(100, (completedToday / dailyTarget) * 100) : 0}%`, 
-                    background: "#ff6a00", 
-                    borderRadius: "2px",
-                    transition: "width 0.4s ease"
-                  }} />
-                </div>
-                
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "10.5px", marginTop: "2px" }}>
-                  <span style={{ color: "var(--text-muted)" }}>Status:</span>
-                  {velocityStatus === "AHEAD" ? (
-                    <span style={{ color: "#10b981", fontWeight: "800" }}>🚀 Ahead</span>
-                  ) : velocityStatus === "BEHIND" ? (
-                    <span style={{ color: "#ef4444", fontWeight: "800" }}>⚠️ Behind</span>
-                  ) : (
-                    <span style={{ color: "#f59e0b", fontWeight: "800" }}>⚡ On Track</span>
-                  )}
-                </div>
-
-                {quotaDescription && (
-                  <div style={{ 
-                    fontSize: "10px", 
-                    color: velocityStatus === "BEHIND" ? "#ef4444" : (velocityStatus === "AHEAD" ? "#10b981" : "var(--text-muted)"), 
-                    fontWeight: "600",
-                    marginTop: "2px",
-                    lineHeight: "1.3"
-                  }}>
-                    {quotaDescription}
-                  </div>
-                )}
-
-                {streak > 0 && (
-                  <div style={{ fontSize: "10.5px", color: "#ff6a00", fontWeight: "800", borderTop: "1px solid var(--glass-border)", paddingTop: "4px", marginTop: "2px" }}>
-                    🔥 Streak Active: {streak} Days!
-                  </div>
-                )}
+              <div className="quest-giver-dialogue">
+                <span className="quest-giver-dialogue-mark" aria-hidden="true">“</span>
+                <p>
+                  {!allIncompleteTasks?.[0]
+                    ? "The path is quiet for now. Chart a route and I’ll bring you a new quest."
+                    : completedToday >= dailyTarget && dailyTarget > 0
+                    ? "You’ve carried today’s quota. There’s another trial if you’re willing."
+                    : velocityStatus === "BEHIND"
+                      ? "The trail grows quiet, traveler. Take this next trial and find your pace again."
+                      : velocityStatus === "AHEAD"
+                        ? "You’re moving swiftly. A new trial awaits farther along the path."
+                        : "I’ve found a trial suited to your path. Will you take it?"}
+                </p>
               </div>
-            )}
-
-            {/* Subtopic Objectives Checklist */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "40vh", overflowY: "auto", paddingRight: "4px" }} className="custom-scrollbar">
-              {completedToday >= dailyTarget && dailyTarget > 0 ? (
-                <div style={{ fontSize: "12px", fontWeight: "800", color: "#ff6a00", display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  ✓ Today's goal reached
-                </div>
-              ) : (
-                <div style={{ fontSize: "10.5px", fontWeight: "900", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
-                  QUEST OBJECTIVES
-                </div>
-              )}
-
-              {completedToday >= dailyTarget && dailyTarget > 0 && (
-                <div style={{ fontSize: "10.5px", fontWeight: "900", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginTop: "4px", marginBottom: "2px" }}>
-                  EXTRA
-                </div>
-              )}
 
               {allIncompleteTasks && allIncompleteTasks[0] ? (
-                <div 
-                  onClick={() => {
-                    if (!allIncompleteTasks[0].isEncrypted && onSearch) {
-                      sound.playClockTick();
-                      onSearch(allIncompleteTasks[0].milestone.searchQuery || allIncompleteTasks[0].milestone.title);
-                    }
-                  }}
-                  className="hud-quest-row hud-quest-row-active"
-                  style={{
-                    cursor: allIncompleteTasks[0].isEncrypted ? "default" : "pointer",
-                    padding: "8px 10px",
-                    borderRadius: "8px",
-                    background: "rgba(255, 106, 0, 0.03)",
-                    border: "1px solid rgba(255, 106, 0, 0.12)",
-                    display: "flex",
-                    gap: "8px"
-                  }}
-                >
-                  <div style={{
-                    marginTop: "2px",
-                    color: "#ff6a00",
-                    flexShrink: 0,
-                    display: "flex",
-                    alignItems: "center"
-                  }}>
-                    <div style={{ 
-                      width: "12px", height: "12px", borderRadius: "50%", 
-                      border: "2.5px solid #ff6a00", background: "transparent"
-                    }} />
+                <div className="quest-giver-offer">
+                  <div className="quest-giver-offer-topline">
+                    <span>{allIncompleteTasks[0].isEncrypted ? "SEALED TRIAL" : completedToday >= dailyTarget && dailyTarget > 0 ? "BONUS QUEST" : "QUEST OFFER"}</span>
+                    <span className="quest-giver-offer-rank">✦ 01</span>
                   </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ 
-                      fontSize: "11px", 
-                      fontWeight: "700", 
-                      color: "var(--text-light)",
-                      lineHeight: "1.4",
-                      fontFamily: "var(--font-outfit)"
-                    }}>
-                      {allIncompleteTasks[0].text}
-                    </div>
-                    <div style={{ fontSize: "9px", color: "var(--text-muted)", marginTop: "2px" }}>
-                      Node: {cleanMilestoneTitle(allIncompleteTasks[0].milestone.title)}
-                    </div>
+                  <div className="quest-giver-offer-title">{allIncompleteTasks[0].text}</div>
+                  <div className="quest-giver-offer-location">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                    {cleanMilestoneTitle(allIncompleteTasks[0].milestone.title)}
                   </div>
+                  {!allIncompleteTasks[0].isEncrypted && (
+                    <button
+                      type="button"
+                      className="quest-giver-accept"
+                      onClick={() => {
+                        sound.playClockTick();
+                        onSearch?.(allIncompleteTasks[0].milestone.searchQuery || allIncompleteTasks[0].milestone.title);
+                      }}
+                    >
+                      <span>Take this quest</span><span aria-hidden="true">→</span>
+                    </button>
+                  )}
                 </div>
               ) : (
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontStyle: "italic", textAlign: "center", padding: "12px" }}>
-                  No active objectives. Initialize Pathfinder roadmap to begin.
+                <div className="quest-giver-empty">
+                  <span>There are no open trials right now.</span>
+                  <small>Chart a route with Pathfinder, and I’ll find your next quest.</small>
                 </div>
               )}
-            </div>
+
+              {schedule && (
+                <div className="quest-giver-route-progress">
+                  <div className="quest-giver-route-copy">
+                    <span>DAILY ROUTE</span>
+                    <strong>{completedToday}<i>/</i>{dailyTarget}<small> runs</small></strong>
+                  </div>
+                  <div className="quest-giver-route-meter" role="progressbar" aria-label="Daily route progress" aria-valuemin={0} aria-valuemax={dailyTarget} aria-valuenow={Math.min(completedToday, dailyTarget)}>
+                    <div style={{ width: `${dailyTarget > 0 ? Math.min(100, (completedToday / dailyTarget) * 100) : 0}%` }} />
+                  </div>
+                  <div className="quest-giver-route-meta">
+                    <span className={`quest-giver-status quest-giver-status-${velocityStatus.toLowerCase()}`}><i />{velocityStatus === "AHEAD" ? "Ahead on the trail" : velocityStatus === "BEHIND" ? "Falling behind" : "On your way"}</span>
+                    {streak > 0 && <span className="quest-giver-streak">✦ {streak}-day streak</span>}
+                  </div>
+                  {quotaDescription && <div className="quest-giver-note">{quotaDescription}</div>}
+                </div>
+              )}
             </>}
           </div>
         </div>
